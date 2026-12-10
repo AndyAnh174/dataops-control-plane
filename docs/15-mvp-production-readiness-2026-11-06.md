@@ -152,3 +152,15 @@ GitHub là provider MVP hiện có; provider thứ hai cần cho tuyên bố h�
 bắt buộc: lựa chọn triển khai phải giải quyết được độ bền công việc, giới hạn tải và mục
 tiêu vận hành đã xác định.
 
+
+## Cập nhật 10/12/2026
+
+Xem [16-automation-ml-jenkins.md](16-automation-ml-jenkins.md).
+
+| Phát hiện | Trạng thái |
+|---|---|
+| P1 Knowledge API chưa áp dụng quyền | Đã sửa: bắt buộc `project_ref` thuộc project của người dùng, VIEWER chỉ đọc; có test nhiều workspace |
+| P1 Run chưa gắn tenant bằng project ID | Đã sửa: `pipeline_runs.project_id` từ token, mỗi repo một workspace, xoá project thì tách run; có test repo trùng tên và xoá/tạo lại |
+| P1 Chưa đóng vòng AI/recovery | Đã tự động hóa vòng điều phối và có trạng thái lỗi kết thúc. **Vẫn còn** nghiệm thu với LLM thật và 5–6 kịch bản theo DoD |
+| P1 Migration | Đã thêm migration có version (`schema_migrations`). **Vẫn còn** diễn tập backup/restore |
+| P2 Readiness, rate limit, phân trang, load test | Chưa làm (trang Incidents giới hạn 500 dòng) |

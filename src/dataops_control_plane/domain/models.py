@@ -113,6 +113,10 @@ class PipelineRun(SQLModel, table=True):
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # Tenant owner of the run. Set at ingestion from the project token; a run without a
+    # project (ingested before registration, or whose project was deleted) is hidden from
+    # every workspace instead of being matched by repository name.
+    project_id: UUID | None = Field(default=None, foreign_key="projects.id", index=True)
     provider: str = Field(index=True, max_length=64)
     project_ref: str = Field(index=True, max_length=255)
     external_run_id: str = Field(index=True, max_length=255)
@@ -289,6 +293,29 @@ class RecoveryAttempt(SQLModel, table=True):
     )
     started_at: datetime
     finished_at: datetime | None = None
+
+
+class AutomationJob(SQLModel, table=True):
+    """Durable work item for the incident automation loop.
+
+    Stored in the metadata database so a restart resumes unfinished work, and claimed with
+    a lease so two platform replicas never process the same incident at once.
+    """
+
+    __tablename__ = "automation_jobs"
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    incident_id: UUID = Field(foreign_key="incidents.id", index=True)
+    trigger: str = Field(max_length=64)
+    status: str = Field(default="QUEUED", index=True, max_length=32)
+    stage: str = Field(default="QUEUED", max_length=32)
+    attempts: int = Field(default=0, ge=0)
+    max_attempts: int = Field(default=3, ge=1)
+    last_error: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    available_at: datetime = Field(index=True)
+    lease_expires_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
 
 
 class RecoveryAuditEvent(SQLModel, table=True):

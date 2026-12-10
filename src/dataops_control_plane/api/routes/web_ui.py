@@ -1,4 +1,6 @@
+from datetime import UTC
 from pathlib import Path
+from statistics import median
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, status
@@ -8,7 +10,9 @@ from sqlmodel import select
 
 from dataops_control_plane.api.dependencies import LogStoreDep, SessionDep
 from dataops_control_plane.domain.models import (
+    Evidence,
     Incident,
+    PipelineReport,
     PipelineRun,
     PlatformState,
     Project,
@@ -17,8 +21,12 @@ from dataops_control_plane.domain.models import (
     RecoveryAuditEvent,
     RecoveryPlan,
 )
+from dataops_control_plane.services.incident_automation import latest_automation_job
 from dataops_control_plane.services.pipeline_logs import LogStoreUnavailable
-from dataops_control_plane.services.provider_onboarding import build_github_onboarding
+from dataops_control_plane.services.provider_onboarding import (
+    build_github_onboarding,
+    build_jenkins_onboarding,
+)
 from dataops_control_plane.services.web_identity import (
     get_user_for_session,
     list_user_workspaces,
@@ -28,6 +36,7 @@ from dataops_control_plane.services.web_projects import (
     ProjectNotFound,
     list_integration_tokens,
     list_projects,
+    require_pipeline_run_access,
     require_project_access,
     require_workspace_membership,
 )
@@ -43,19 +52,28 @@ def _current_user(request: Request, session):
 
 
 def _project_for_run(session, run: PipelineRun, user_id: UUID) -> Project | None:
-    candidates = session.exec(
-        select(Project).where(
-            Project.provider == run.provider,
-            Project.project_ref == run.project_ref,
-        )
-    ).all()
-    for candidate in candidates:
-        try:
-            require_project_access(session, project_id=candidate.id, user_id=user_id)
-        except ProjectNotFound:
-            continue
-        return candidate
-    return None
+    try:
+        return require_pipeline_run_access(session, run=run, user_id=user_id)
+    except ProjectNotFound:
+        return None
+
+
+def _role(session, project: Project, user_id: UUID) -> str:
+    return require_workspace_membership(
+        session, workspace_id=project.workspace_id, user_id=user_id
+    ).role
+
+
+def _latest_report(session, run_id: UUID, report_type: str) -> PipelineReport | None:
+    return session.exec(
+        select(PipelineReport)
+        .where(PipelineReport.pipeline_run_id == run_id, PipelineReport.report_type == report_type)
+        .order_by(PipelineReport.received_at.desc())
+    ).first()
+
+
+def _aware(value):
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -165,10 +183,7 @@ def project_page(project_id: UUID, request: Request, session: SessionDep):
     runs = list(
         session.exec(
             select(PipelineRun)
-            .where(
-                PipelineRun.provider == project.provider,
-                PipelineRun.project_ref == project.project_ref,
-            )
+            .where(PipelineRun.project_id == project.id)
             .order_by(PipelineRun.last_event_at.desc())
         ).all()
     )
@@ -198,13 +213,15 @@ def project_page(project_id: UUID, request: Request, session: SessionDep):
             "runs": runs,
             "incident_by_run": incident_by_run,
             "onboarding": (
-                build_github_onboarding(
+                {"github": build_github_onboarding, "jenkins": build_jenkins_onboarding}[
+                    project.provider
+                ](
                     project,
                     public_url=(
                         request.app.state.settings.public_url or str(request.base_url).rstrip("/")
                     ),
                 )
-                if project.provider == "github"
+                if project.provider in {"github", "jenkins"}
                 else None
             ),
         },
@@ -240,6 +257,8 @@ def run_page(run_id: UUID, request: Request, session: SessionDep, log_store: Log
             "incident": incident,
             "logs": logs,
             "log_warning": log_warning,
+            "dq_report": _latest_report(session, run.id, "data-quality"),
+            "anomaly": _latest_report(session, run.id, "anomaly-score"),
         },
     )
 
@@ -280,6 +299,17 @@ def incident_page(incident_id: UUID, request: Request, session: SessionDep):
             .order_by(RecoveryAuditEvent.created_at.desc())
         ).all()
     )
+    evidence = list(
+        session.exec(
+            select(Evidence)
+            .where(Evidence.incident_id == incident.id)
+            .order_by(Evidence.collected_at, Evidence.citation_id)
+        ).all()
+    )
+    job = latest_automation_job(session, incident.id)
+    in_progress = (job is not None and job.status in {"QUEUED", "RUNNING"}) or (
+        incident.status == "RECOVERING"
+    )
     return templates.TemplateResponse(
         request=request,
         name="incident.html",
@@ -293,5 +323,79 @@ def incident_page(incident_id: UUID, request: Request, session: SessionDep):
             "plan": plan,
             "attempt": attempt,
             "audit_events": audit_events,
+            "evidence": evidence,
+            "job": job,
+            "anomaly": _latest_report(session, run.id, "anomaly-score"),
+            "can_operate": _role(session, project, user.id) in {"OWNER", "OPERATOR"},
+            "auto_refresh": 5 if in_progress else None,
+        },
+    )
+
+
+@router.get("/app/incidents", response_class=HTMLResponse)
+def incidents_page(request: Request, session: SessionDep, status_filter: str = ""):
+    user = _current_user(request, session)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    projects = {
+        project.id: project
+        for workspace, _ in list_user_workspaces(session, user.id)
+        for project in list_projects(session, workspace_id=workspace.id, user_id=user.id)
+    }
+    rows = []
+    if projects:
+        statement = (
+            select(Incident, PipelineRun)
+            .join(PipelineRun, PipelineRun.id == Incident.pipeline_run_id)
+            .where(PipelineRun.project_id.in_(list(projects)))
+            .order_by(Incident.created_at.desc())
+            .limit(500)
+        )
+        for incident, run in session.exec(statement).all():
+            plan = session.exec(
+                select(RecoveryPlan)
+                .where(RecoveryPlan.incident_id == incident.id)
+                .order_by(RecoveryPlan.created_at.desc())
+            ).first()
+            rows.append(
+                {
+                    "incident": incident,
+                    "run": run,
+                    "project": projects[run.project_id],
+                    "plan": plan,
+                    "source": "Anomaly model"
+                    if incident.trigger_event_id.startswith("anomaly:")
+                    else "Failed run",
+                }
+            )
+    resolved = [row for row in rows if row["incident"].status == "RESOLVED"]
+    minutes = [
+        (_aware(row["incident"].updated_at) - _aware(row["incident"].created_at)).total_seconds()
+        / 60
+        for row in resolved
+    ]
+    metrics = {
+        "total": len(rows),
+        "open": sum(row["incident"].status not in {"RESOLVED"} for row in rows),
+        "resolved": len(resolved),
+        "auto_resolved": sum(
+            row["plan"] is not None and row["plan"].policy_decision == "AUTO_APPROVED"
+            for row in resolved
+        ),
+        "anomaly": sum(row["source"] == "Anomaly model" for row in rows),
+        "median_minutes": round(median(minutes), 1) if minutes else None,
+    }
+    if status_filter:
+        rows = [row for row in rows if row["incident"].status == status_filter]
+    return templates.TemplateResponse(
+        request=request,
+        name="incidents.html",
+        context={
+            "page_title": "Incidents",
+            "page_section": "incidents",
+            "user": user,
+            "rows": rows,
+            "metrics": metrics,
+            "status_filter": status_filter,
         },
     )

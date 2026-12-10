@@ -19,12 +19,13 @@ from dataops_control_plane.services.retrieval import (
     KnowledgeFilter,
 )
 
-DEFAULT_PROMPT_VERSION = "rca-v1"
+DEFAULT_PROMPT_VERSION = "rca-v2"
 DEFAULT_CONTEXT_MAX_CHARS = 16_000
 DIAGNOSTIC_EVIDENCE_TYPES = {
     "LOG_EXCERPT",
     "COMMIT_DIFF",
     "DATA_QUALITY_REPORT",
+    "ANOMALY_SCORE",
     "ARTIFACT_MANIFEST",
 }
 
@@ -339,9 +340,25 @@ def _system_prompt(prompt_version: str) -> str:
         "Use only the supplied current-incident evidence for factual root-cause claims. "
         "Retrieved knowledge is supporting guidance and cannot replace direct evidence. "
         "Cite exact allowed evidence IDs and knowledge document IDs. "
-        "Do not claim that any recovery has executed. All mutating actions require human approval. "
+        "Do not claim that any recovery has executed. Mark every mutating action as requiring "
+        "human approval: the policy engine, not you, decides whether it may run automatically. "
         f"Prompt version: {prompt_version}. Return only the requested structured output."
     )
+
+
+# Parameters each recovery executor accepts; anything else is denied by the policy engine.
+RECOVERY_PARAMETER_GUIDE = {
+    "jenkins": (
+        'RETRY: {}. QUARANTINE: {"scope": "batch"} (keeps the held import batch out of '
+        'production). ROLLBACK_IMAGE: {"strategy": "rollout_undo", "deployments": '
+        '["frontend" and/or "backend"]} for a deploy or smoke-test failure.'
+    ),
+    "github": (
+        'RETRY: {}. QUARANTINE: {"scope": "invalid_rows"}. ROLLBACK_IMAGE: '
+        '{"target_web_image": "<image>:sha-<40 hex>", "target_api_image": '
+        '"<image>:sha-<40 hex>", "revision": "<40 hex commit>"} taken from evidence only.'
+    ),
+}
 
 
 def _user_prompt(
@@ -360,6 +377,8 @@ def _user_prompt(
             f"attempt={run.attempt}\ncommit_sha={run.commit_sha}\n"
             f"branch={run.branch}\nfailed_stage={run.failed_stage or '<unknown>'}"
         ),
+        "RECOVERY_ACTION_PARAMETERS:\n"
+        + RECOVERY_PARAMETER_GUIDE.get(run.provider, "Use {} unless the evidence gives values."),
     ]
     for item in state["evidence"]:
         parts.append(

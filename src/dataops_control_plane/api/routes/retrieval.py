@@ -1,6 +1,12 @@
 from fastapi import APIRouter, HTTPException, status
+from sqlmodel import Session, select
 
-from dataops_control_plane.api.dependencies import HybridRetrieverDep, OperatorPrincipalDep
+from dataops_control_plane.api.dependencies import (
+    AgentPrincipal,
+    HybridRetrieverDep,
+    OperatorPrincipalDep,
+    SessionDep,
+)
 from dataops_control_plane.api.schemas import (
     HybridSearchFusionRead,
     HybridSearchItemRead,
@@ -9,12 +15,18 @@ from dataops_control_plane.api.schemas import (
     KnowledgeDocumentCreate,
     KnowledgeDocumentReceipt,
 )
+from dataops_control_plane.domain.models import Project
 from dataops_control_plane.services.retrieval import (
     EmbeddingUnavailable,
     HybridSearchItem,
     KnowledgeFilter,
     KnowledgeIndexResult,
     KnowledgeStoreUnavailable,
+)
+from dataops_control_plane.services.web_projects import (
+    ProjectNotFound,
+    WorkspacePermissionDenied,
+    require_project_access,
 )
 
 router = APIRouter(
@@ -30,8 +42,16 @@ router = APIRouter(
 def index_knowledge_document(
     request: KnowledgeDocumentCreate,
     principal: OperatorPrincipalDep,
+    session: SessionDep,
     retriever: HybridRetrieverDep,
 ) -> KnowledgeDocumentReceipt:
+    _require_knowledge_scope(
+        session,
+        principal,
+        provider=request.provider,
+        project_ref=request.project_ref,
+        allowed_roles={"OWNER", "OPERATOR"},
+    )
     try:
         result = retriever.index_document(
             document_type=request.document_type,
@@ -56,8 +76,16 @@ def index_knowledge_document(
 def search_knowledge(
     request: HybridSearchRequest,
     principal: OperatorPrincipalDep,
+    session: SessionDep,
     retriever: HybridRetrieverDep,
 ) -> HybridSearchResponse:
+    _require_knowledge_scope(
+        session,
+        principal,
+        provider=request.filters.provider,
+        project_ref=request.filters.project_ref,
+        allowed_roles=None,
+    )
     filters = KnowledgeFilter(
         project_ref=request.filters.project_ref,
         document_types=tuple(request.filters.document_types),
@@ -82,6 +110,44 @@ def search_knowledge(
         redaction_count=result.redaction_count,
         items=[_search_item(item) for item in result.items],
     )
+
+
+def _require_knowledge_scope(
+    session: Session,
+    principal: AgentPrincipal,
+    *,
+    provider: str | None,
+    project_ref: str | None,
+    allowed_roles: set[str] | None,
+) -> None:
+    """Web users read and write knowledge only inside a project they belong to.
+
+    Instance-level operator tokens keep access to shared runbooks; a browser session must
+    name its project, so it can neither read another workspace's incidents nor inject
+    content into their RAG context.
+    """
+    if principal.authentication_type != "web-session" or principal.user_id is None:
+        return
+    if project_ref is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="project_ref is required for workspace users",
+        )
+    statement = select(Project).where(Project.project_ref == project_ref)
+    if provider is not None:
+        statement = statement.where(Project.provider == provider)
+    for project in session.exec(statement).all():
+        try:
+            require_project_access(
+                session,
+                project_id=project.id,
+                user_id=principal.user_id,
+                allowed_roles=allowed_roles,
+            )
+        except (ProjectNotFound, WorkspacePermissionDenied):
+            continue
+        return
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
 
 def _index_receipt(result: KnowledgeIndexResult) -> KnowledgeDocumentReceipt:

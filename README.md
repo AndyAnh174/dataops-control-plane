@@ -1,6 +1,18 @@
-# Nền tảng DataOps đa nền tảng tích hợp AI Agent
+# Nền tảng DataOps tự động hóa tích hợp AI Agent
 
-> Tên đề tài dự kiến: **Xây dựng nền tảng DataOps đa nền tảng tích hợp AI Agent và Hybrid RAG để phân tích, phục hồi sự cố pipeline dữ liệu**.
+> Tên đề tài: **Xây dựng nền tảng DataOps tự động hóa tích hợp AI Agent cho kiểm thử, CI/CD và tự phục hồi pipeline dữ liệu**.
+
+Ba trụ cột, nối thành một vòng khép kín:
+
+```text
+[CI/CD] build/deploy ─► [Kiểm thử] test code · test dữ liệu (luật + mô hình bất thường) · smoke test
+        ─► fail ─► incident ─► bằng chứng ─► AI Agent RCA ─► Policy 3 mức
+        ─► [Tự phục hồi] RETRY / QUARANTINE (tự động) · ROLLBACK (người duyệt)
+        ─► [Kiểm thử lại] verification ─► RESOLVED hoặc chuyển cho người
+```
+
+Thiết kế chi tiết của vòng tự động hóa, phần ML và tích hợp Jenkins/banthuocsi.vn:
+[docs/16-automation-ml-jenkins.md](docs/16-automation-ml-jenkins.md).
 
 Đây là một **DataOps control plane** độc lập với công cụ CI/CD. Hệ thống kết nối với GitHub Actions, GitLab CI, Jenkins và Kubernetes thông qua các provider adapter; theo dõi vòng đời pipeline dữ liệu; thu thập log, Data Quality report và thông tin phiên bản; sau đó hỗ trợ phát hiện, phân tích nguyên nhân và phục hồi sự cố an toàn.
 
@@ -16,8 +28,9 @@ Sản phẩm gồm hai phần độc lập:
 
 ## Mục tiêu
 
-- Chuẩn hóa cách theo dõi pipeline giữa nhiều nền tảng CI/CD.
-- Tự động thu thập bằng chứng khi pipeline dữ liệu gặp lỗi.
+- Chuẩn hóa cách theo dõi pipeline giữa các nền tảng CI/CD (GitHub Actions, Jenkins).
+- Kiểm thử dữ liệu hai lớp: luật cố định và mô hình phát hiện bất thường (Isolation Forest + robust z).
+- Tự động thu thập bằng chứng và phân tích ngay khi kiểm thử thất bại.
 - Dùng Agentic Hybrid RAG để hỗ trợ phân tích nguyên nhân gốc (RCA).
 - Đề xuất hoặc thực hiện có kiểm soát các hành động `RETRY`, `QUARANTINE`, `ROLLBACK` và `CREATE_PR`.
 - Xác minh lại pipeline và chất lượng dữ liệu sau khi phục hồi.

@@ -36,6 +36,8 @@ class RecoveryRequest:
     action_type: str
     parameters: dict[str, object]
     idempotency_key: str
+    external_run_id: str = ""
+    failed_stage: str = ""
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,34 @@ class RecoveryExecutor(Protocol):
     def execute(self, request: RecoveryRequest) -> RecoveryDispatch: ...
 
     def close(self) -> None: ...
+
+
+class RecoveryExecutorRegistry:
+    """Routes recovery to the executor of the provider that ran the pipeline."""
+
+    provider = "registry"
+
+    def __init__(self, executors: dict[str, RecoveryExecutor]) -> None:
+        self._executors = dict(executors)
+
+    @property
+    def capabilities(self) -> frozenset[str]:
+        return frozenset().union(*(item.capabilities for item in self._executors.values()))
+
+    def for_provider(self, provider: str) -> RecoveryExecutor:
+        return self._executors.get(provider, DisabledRecoveryExecutor())
+
+    def execute(self, request: RecoveryRequest) -> RecoveryDispatch:
+        raise RecoveryExecutorError("Resolve the provider executor before executing")
+
+    def close(self) -> None:
+        for executor in self._executors.values():
+            executor.close()
+
+
+def executor_for_run(executor: RecoveryExecutor, provider: str) -> RecoveryExecutor:
+    for_provider = getattr(executor, "for_provider", None)
+    return for_provider(provider) if for_provider is not None else executor
 
 
 class DisabledRecoveryExecutor:
@@ -85,6 +115,10 @@ def execute_recovery_plan(
         "NOT_REQUIRED",
     }:
         raise RecoveryExecutionUnavailable("Recovery plan is not approved")
+    run = session.get(PipelineRun, incident.pipeline_run_id)
+    if run is None:
+        raise RuntimeError(f"Incident {incident.id} references an unknown pipeline run")
+    executor = executor_for_run(executor, run.provider)
     if plan.action_type not in executor.capabilities:
         raise RecoveryExecutionUnavailable(f"Recovery executor does not support {plan.action_type}")
 
@@ -93,10 +127,6 @@ def execute_recovery_plan(
     ).one_or_none()
     if existing is not None:
         return RecoveryAttemptResult(attempt=existing, duplicate=True)
-
-    run = session.get(PipelineRun, incident.pipeline_run_id)
-    if run is None:
-        raise RuntimeError(f"Incident {incident.id} references an unknown pipeline run")
 
     idempotency_key = sha256(
         f"{plan.policy_version}:{plan.id}:{plan.action_type}".encode()
@@ -123,6 +153,8 @@ def execute_recovery_plan(
         action_type=plan.action_type,
         parameters=plan.parameters,
         idempotency_key=idempotency_key,
+        external_run_id=run.external_run_id,
+        failed_stage=run.failed_stage or "",
     )
     try:
         dispatch = executor.execute(request)
@@ -146,6 +178,9 @@ def execute_recovery_plan(
     attempt.status = "DISPATCHED"
     attempt.external_reference = dispatch.external_reference
     attempt.result_details = dispatch.details
+    incident.status = "RECOVERING"
+    incident.updated_at = datetime.now(UTC)
+    session.add(incident)
     record_recovery_event(
         session,
         incident_id=incident.id,

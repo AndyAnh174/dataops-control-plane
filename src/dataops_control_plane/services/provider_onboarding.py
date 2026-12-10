@@ -58,3 +58,61 @@ pipeline:
             ),
         ],
     )
+
+
+def build_jenkins_onboarding(project: Project, *, public_url: str) -> GitHubOnboardingRead:
+    """Jenkins: the pipeline reports through ops/dataops/dataops_client.py (stdlib only)."""
+    project_ref = project.project_ref.replace("'", "")
+    jenkinsfile = """// Add to the existing declarative pipeline (see ops/dataops/README.md)
+environment {
+    DATAOPS_URL = credentials('dataops-url')
+    DATAOPS_TOKEN = credentials('dataops-token')
+    DATAOPS_PROVIDER = 'jenkins'
+    DATAOPS_PROJECT_REF = '__PROJECT_REF__'
+}
+stages {
+    stage('DataOps: start') {
+        steps { sh 'python3 ops/dataops/dataops_client.py event RUNNING' }
+    }
+    // ... your stages; set env.DATAOPS_STAGE = '<name>' at the start of each ...
+}
+post {
+    success { sh 'python3 ops/dataops/dataops_client.py event SUCCESS' }
+    failure { sh 'python3 ops/dataops/dataops_client.py event FAILED --stage "$DATAOPS_STAGE"' }
+}
+""".replace("__PROJECT_REF__", project_ref)
+    recovery = """Jenkins job: dataops-recovery  (Pipeline from SCM, script path
+ops/dataops/Jenkinsfile.dataops-recovery)
+
+Parameters are sent by the platform: RECOVERY_ACTION, INCIDENT_ID, ATTEMPT_ID,
+IDEMPOTENCY_KEY, EXTERNAL_REFERENCE, PROJECT_REF, BRANCH, SOURCE_RUN, FAILED_STAGE,
+PARAMETERS_JSON. The job runs the action and reports verification back.
+
+Platform settings:
+  DATAOPS_JENKINS_URL=https://jenkins.example.com
+  DATAOPS_JENKINS_USER=dataops-recovery
+  DATAOPS_JENKINS_API_TOKEN=<API token of that user>
+"""
+    return GitHubOnboardingRead(
+        provider="jenkins",
+        project_id=project.id,
+        project_ref=project.project_ref,
+        workflow_path="Jenkinsfile",
+        workflow_yaml=jenkinsfile,
+        dataops_config_path="Jenkins job: dataops-recovery",
+        dataops_config_yaml=recovery,
+        required_secrets=[
+            OnboardingSecretRead(
+                name="dataops-url",
+                value=public_url.rstrip("/"),
+                sensitive=False,
+                description="Jenkins credential (secret text): URL of this DataOps Platform",
+            ),
+            OnboardingSecretRead(
+                name="dataops-token",
+                value=None,
+                sensitive=True,
+                description="Jenkins credential (secret text): project token shown once",
+            ),
+        ],
+    )

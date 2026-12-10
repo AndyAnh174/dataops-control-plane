@@ -1,0 +1,237 @@
+{
+  "config": {
+    "out": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-results",
+    "model_dir": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-model",
+    "model_version": "iforest-catalog-v1",
+    "train_seed": 1,
+    "test_seed": 2,
+    "calibration_seed": 3,
+    "calibration_normal": 300,
+    "train_normal": 400,
+    "test_normal": 200,
+    "per_fault": 40,
+    "per_obvious_fault": 20,
+    "fpr_budget": 0.02,
+    "n_estimators": 300,
+    "random_state": 42,
+    "z_threshold": 3.0
+  },
+  "features": [
+    "row_count",
+    "null_rate.sku",
+    "null_rate.name",
+    "null_rate.price",
+    "duplicate_rate.sku",
+    "zero_price_rate",
+    "log_price.mean",
+    "log_price.std",
+    "log_price.p05",
+    "log_price.p95",
+    "out_of_stock_rate",
+    "log_stock.mean",
+    "inactive_rate",
+    "unknown_category_rate",
+    "category_entropy"
+  ],
+  "train_batches": 400,
+  "test_batches": 480,
+  "threshold": -0.5381770804218631,
+  "z_threshold": 3.1481103709248157,
+  "calibration_batches": 300,
+  "methods": {
+    "rules": {
+      "all_faults": {
+        "tp": 40,
+        "fp": 0,
+        "fn": 240,
+        "tn": 200,
+        "precision": 1.0,
+        "recall": 0.1429,
+        "f1": 0.25,
+        "false_positive_rate": 0.0
+      },
+      "silent_faults_only": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 240,
+        "tn": 200,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.0
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.0,
+        "price_unit_error": 0.0,
+        "subtle_missing_prices": 0.0,
+        "duplicate_creep": 0.0,
+        "category_missing": 0.0,
+        "stock_sync_reset": 0.0,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 1.0
+      }
+    },
+    "z_score_classic": {
+      "all_faults": {
+        "tp": 237,
+        "fp": 6,
+        "fn": 43,
+        "tn": 194,
+        "precision": 0.9753,
+        "recall": 0.8464,
+        "f1": 0.9063,
+        "false_positive_rate": 0.03
+      },
+      "silent_faults_only": {
+        "tp": 197,
+        "fp": 6,
+        "fn": 43,
+        "tn": 194,
+        "precision": 0.9704,
+        "recall": 0.8208,
+        "f1": 0.8894,
+        "false_positive_rate": 0.03
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.925,
+        "price_unit_error": 1.0,
+        "subtle_missing_prices": 1.0,
+        "duplicate_creep": 0.0,
+        "category_missing": 1.0,
+        "stock_sync_reset": 1.0,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 1.0
+      }
+    },
+    "isolation_forest": {
+      "all_faults": {
+        "tp": 152,
+        "fp": 4,
+        "fn": 128,
+        "tn": 196,
+        "precision": 0.9744,
+        "recall": 0.5429,
+        "f1": 0.6972,
+        "false_positive_rate": 0.02
+      },
+      "silent_faults_only": {
+        "tp": 126,
+        "fp": 4,
+        "fn": 114,
+        "tn": 196,
+        "precision": 0.9692,
+        "recall": 0.525,
+        "f1": 0.6811,
+        "false_positive_rate": 0.02
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.225,
+        "price_unit_error": 0.975,
+        "subtle_missing_prices": 0.2,
+        "duplicate_creep": 0.05,
+        "category_missing": 0.825,
+        "stock_sync_reset": 0.875,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 0.3
+      }
+    },
+    "robust_z": {
+      "all_faults": {
+        "tp": 276,
+        "fp": 3,
+        "fn": 4,
+        "tn": 197,
+        "precision": 0.9892,
+        "recall": 0.9857,
+        "f1": 0.9875,
+        "false_positive_rate": 0.015
+      },
+      "silent_faults_only": {
+        "tp": 236,
+        "fp": 3,
+        "fn": 4,
+        "tn": 197,
+        "precision": 0.9874,
+        "recall": 0.9833,
+        "f1": 0.9854,
+        "false_positive_rate": 0.015
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.9,
+        "price_unit_error": 1.0,
+        "subtle_missing_prices": 1.0,
+        "duplicate_creep": 1.0,
+        "category_missing": 1.0,
+        "stock_sync_reset": 1.0,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 1.0
+      }
+    },
+    "hybrid": {
+      "all_faults": {
+        "tp": 277,
+        "fp": 5,
+        "fn": 3,
+        "tn": 195,
+        "precision": 0.9823,
+        "recall": 0.9893,
+        "f1": 0.9858,
+        "false_positive_rate": 0.025
+      },
+      "silent_faults_only": {
+        "tp": 237,
+        "fp": 5,
+        "fn": 3,
+        "tn": 195,
+        "precision": 0.9793,
+        "recall": 0.9875,
+        "f1": 0.9834,
+        "false_positive_rate": 0.025
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.925,
+        "price_unit_error": 1.0,
+        "subtle_missing_prices": 1.0,
+        "duplicate_creep": 1.0,
+        "category_missing": 1.0,
+        "stock_sync_reset": 1.0,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 1.0
+      }
+    },
+    "rules_or_hybrid": {
+      "all_faults": {
+        "tp": 277,
+        "fp": 5,
+        "fn": 3,
+        "tn": 195,
+        "precision": 0.9823,
+        "recall": 0.9893,
+        "f1": 0.9858,
+        "false_positive_rate": 0.025
+      },
+      "silent_faults_only": {
+        "tp": 237,
+        "fp": 5,
+        "fn": 3,
+        "tn": 195,
+        "precision": 0.9793,
+        "recall": 0.9875,
+        "f1": 0.9834,
+        "false_positive_rate": 0.025
+      },
+      "recall_per_fault": {
+        "volume_drop": 0.925,
+        "price_unit_error": 1.0,
+        "subtle_missing_prices": 1.0,
+        "duplicate_creep": 1.0,
+        "category_missing": 1.0,
+        "stock_sync_reset": 1.0,
+        "schema_drift": 1.0,
+        "mass_missing_prices": 1.0
+      }
+    }
+  },
+  "model_dir": "C:\\Users\\hovie\\AppData\\Local\\Temp\\claude\\s\\342339867080\\scratchpad\\anomaly-model",
+  "model_version": "iforest-catalog-v1"
+}

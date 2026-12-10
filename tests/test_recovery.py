@@ -218,7 +218,7 @@ def test_create_recovery_plan_is_policy_driven_authenticated_and_idempotent(
     assert first.json()["risk_level"] == "MEDIUM"
     assert first.json()["policy_decision"] == "REQUIRE_APPROVAL"
     assert first.json()["approval_status"] == "PENDING"
-    assert first.json()["policy_version"] == "recovery-v1"
+    assert first.json()["policy_version"] == "recovery-v2"
     assert first.json()["duplicate"] is False
     assert repeated.status_code == 201
     assert repeated.json()["id"] == first.json()["id"]
@@ -446,7 +446,8 @@ def test_policy_denies_rollback_to_mutable_or_incomplete_image_set(
     assert created.json()["policy_decision"] == "DENIED"
     assert created.json()["approval_status"] == "NOT_REQUIRED"
     assert created.json()["decision_reasons"] == [
-        "Rollback requires immutable web/api image tags and a full commit revision"
+        "Rollback requires immutable web/api image tags and a full commit revision, "
+        "or a rollout undo of named deployments"
     ]
 
 

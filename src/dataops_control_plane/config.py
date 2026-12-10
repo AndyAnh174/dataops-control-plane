@@ -62,13 +62,29 @@ class Settings(BaseSettings):
     llm_token_limit_parameter: Literal["max_completion_tokens", "max_tokens"] = (
         "max_completion_tokens"
     )
-    rca_prompt_version: str = "rca-v1"
+    rca_prompt_version: str = "rca-v2"
     rca_context_max_chars: int = 16_000
     github_api_url: str = "https://api.github.com"
     github_token: SecretStr | None = None
     github_recovery_token: SecretStr | None = None
     github_recovery_workflow: str = "dataops-recovery.yml"
     github_recovery_timeout_seconds: float = 15.0
+    jenkins_url: str = ""
+    jenkins_user: str = ""
+    jenkins_api_token: SecretStr | None = None
+    jenkins_recovery_job: str = "dataops-recovery"
+    jenkins_timeout_seconds: float = 15.0
+    # Incident automation: a worker turns each new incident into evidence -> RCA -> policy
+    # -> (automatic) recovery. Off by default so tests and ad-hoc runs stay deterministic.
+    automation_worker_enabled: bool = False
+    automation_poll_seconds: float = Field(default=5.0, gt=0)
+    automation_start_delay_seconds: float = Field(default=20.0, ge=0)
+    automation_max_attempts: int = Field(default=3, ge=1, le=10)
+    # When false every mutating action needs human approval (policy tier 3 for all).
+    automatic_recovery_enabled: bool = False
+    automatic_retry_limit: int = Field(default=2, ge=0, le=5)
+    # Data-quality anomaly detection (Isolation Forest) model artifact.
+    anomaly_model_path: str = ""
 
     @model_validator(mode="after")
     def configure_ai_providers(self) -> "Settings":

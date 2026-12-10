@@ -88,6 +88,13 @@ def create_project(
         user_id=user_id,
         allowed_roles={"OWNER", "OPERATOR"},
     )
+    # A repository belongs to one workspace. Registering the same repository again from
+    # another workspace must not grant access to the runs the first workspace receives.
+    existing = session.exec(
+        select(Project.id).where(Project.provider == provider, Project.project_ref == project_ref)
+    ).first()
+    if existing is not None:
+        raise ProjectAlreadyExists("This repository is already registered in a workspace")
     project = Project(
         workspace_id=workspace_id,
         name=name,
@@ -150,6 +157,12 @@ def delete_project(
     ).all()
     for token in tokens:
         session.delete(token)
+    # Run history is retained but detached: it is no longer visible to any workspace, and a
+    # project registered later for the same repository does not inherit it.
+    runs = session.exec(select(PipelineRun).where(PipelineRun.project_id == project.id)).all()
+    for run in runs:
+        run.project_id = None
+        session.add(run)
     session.flush()
     session.delete(project)
     session.commit()
@@ -184,24 +197,31 @@ def require_pipeline_run_access(
     user_id: UUID,
     allowed_roles: set[str] | None = None,
 ) -> Project:
-    candidates = session.exec(
-        select(Project).where(
-            Project.provider == run.provider,
-            Project.project_ref == run.project_ref,
+    """Authorize a run through the project that owns it, never through its repository name."""
+    if run.project_id is None:
+        raise ProjectNotFound("Pipeline run not found")
+    try:
+        return require_project_access(
+            session,
+            project_id=run.project_id,
+            user_id=user_id,
+            allowed_roles=allowed_roles,
         )
+    except (ProjectNotFound, WorkspacePermissionDenied) as exc:
+        raise ProjectNotFound("Pipeline run not found") from exc
+
+
+def resolve_project_for_repository(
+    session: Session,
+    *,
+    provider: str,
+    project_ref: str,
+) -> UUID | None:
+    """Return the only project registered for a repository, or None when absent."""
+    candidates = session.exec(
+        select(Project.id).where(Project.provider == provider, Project.project_ref == project_ref)
     ).all()
-    for project in candidates:
-        try:
-            require_workspace_membership(
-                session,
-                workspace_id=project.workspace_id,
-                user_id=user_id,
-                allowed_roles=allowed_roles,
-            )
-        except (WorkspaceNotFound, WorkspacePermissionDenied):
-            continue
-        return project
-    raise ProjectNotFound("Pipeline run not found")
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def create_integration_token(

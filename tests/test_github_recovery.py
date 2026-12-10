@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID
 
 from dataops_control_plane.main import create_app
-from dataops_control_plane.services.recovery_execution import RecoveryRequest
+from dataops_control_plane.services.recovery_execution import RecoveryRequest, executor_for_run
 
 
 @contextmanager
@@ -52,7 +52,7 @@ def test_github_recovery_uses_separate_write_token_and_bounded_workflow_inputs(
         monkeypatch.setenv("DATAOPS_GITHUB_RECOVERY_TOKEN", "actions-write-token")
         monkeypatch.setenv("DATAOPS_GITHUB_RECOVERY_WORKFLOW", "dataops-recovery.yml")
         application = create_app()
-        executor = application.state.recovery_executor
+        executor = executor_for_run(application.state.recovery_executor, "github")
         request = RecoveryRequest(
             incident_id=UUID("22000000-0000-0000-0000-000000000001"),
             attempt_id=UUID("44000000-0000-0000-0000-000000000001"),

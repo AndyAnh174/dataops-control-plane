@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, HTTPException, Path, Request, status
 from sqlmodel import select
 
 from dataops_control_plane.api.dependencies import (
@@ -43,6 +43,7 @@ from dataops_control_plane.services.recovery_policy import (
     RecoveryPlanAlreadyDecided,
     RecoveryPlanUnavailable,
     approve_recovery_plan,
+    automation_policy,
     create_recovery_plan,
     reject_recovery_plan,
 )
@@ -62,13 +63,16 @@ def create_plan(
     principal: OperatorPrincipalDep,
     same_origin: SameOriginDep,
     session: SessionDep,
+    http_request: Request,
 ) -> RecoveryPlanReceipt:
     incident = session.get(Incident, incident_id)
     if incident is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
     _require_incident_access(session, principal, incident)
     try:
-        result = create_recovery_plan(session, incident)
+        result = create_recovery_plan(
+            session, incident, automation_policy(http_request.app.state.settings)
+        )
     except RecoveryPlanUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return RecoveryPlanReceipt(**_plan_read(result.plan).model_dump(), duplicate=result.duplicate)

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_components.html" import icon, status_badge, timestamp %}
+{% block breadcrumbs %}<span>Workspace</span>{{ icon("chevron", 13) }}<span aria-current="page">Incidents</span>{% endblock %}
+{% block content %}
+<section class="page-header"><div><h1>Incidents</h1><p>Failed tests and anomalous data batches across your projects, and how they were recovered.</p></div></section>
+<div class="metric-grid" role="list">
+  <div class="metric-card" role="listitem"><span>Open</span><strong>{{ metrics.open }}</strong><small>of {{ metrics.total }} incidents</small></div>
+  <div class="metric-card" role="listitem"><span>Resolved</span><strong>{{ metrics.resolved }}</strong><small>{{ metrics.auto_resolved }} without a person</small></div>
+  <div class="metric-card" role="listitem"><span>Median time to resolve</span><strong>{% if metrics.median_minutes is not none %}{{ metrics.median_minutes }} min{% else %}—{% endif %}</strong><small>incident opened → verified</small></div>
+  <div class="metric-card" role="listitem"><span>Found by anomaly model</span><strong>{{ metrics.anomaly }}</strong><small>batches that passed every rule</small></div>
+</div>
+<div class="panel data-panel">
+  <div class="table-toolbar" data-table-controls="incident-table" data-count-label="incidents"><label class="search-field">{{ icon("search", 16) }}<span class="sr-only">Search incidents</span><input type="search" placeholder="Search project, run or action…" data-search></label>
+    <label class="filter-field"><span class="sr-only">Incident status</span><select data-status-filter><option value="">All statuses</option>{% for value in ["open", "collecting-evidence", "analyzing", "analysis-failed", "action-required", "recovering", "resolved"] %}<option value="{{ value }}">{{ value|replace('-', ' ')|title }}</option>{% endfor %}</select></label><span class="toolbar-meta" data-filter-count>{{ rows|length }} incidents</span></div>
+  <div class="table-wrap"><table id="incident-table"><caption class="sr-only">Incidents</caption><thead><tr><th scope="col">Incident</th><th scope="col">Status</th><th scope="col">Project / run</th><th scope="col">Source</th><th scope="col">Recovery</th><th scope="col">Opened</th></tr></thead><tbody>
+    {% for row in rows %}<tr data-search-row data-status="{{ row.incident.status|lower|replace('_', '-') }}">
+      <td><a class="entity-name mono" href="/app/incidents/{{ row.incident.id }}">{{ row.incident.id|string|truncate(13, true, "…") }}</a><span class="cell-secondary">{{ row.run.failed_stage or "data batch" }}</span></td>
+      <td>{{ status_badge(row.incident.status) }}</td>
+      <td><a href="/app/projects/{{ row.project.id }}">{{ row.project.name }}</a><span class="cell-secondary">Run #{{ row.run.external_run_id }}</span></td>
+      <td>{{ row.source }}</td>
+      <td>{% if row.plan %}<span class="mono">{{ row.plan.action_type }}</span><span class="cell-secondary">{{ "Automatic" if row.plan.policy_decision == "AUTO_APPROVED" else row.plan.policy_decision|replace('_', ' ')|title }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="date-cell">{{ timestamp(row.incident.created_at) }}</td>
+    </tr>{% else %}<tr><td colspan="6"><div class="empty-state">{{ icon("shield", 28) }}<h3>No incidents</h3><p>Failed pipeline runs and anomalous data batches appear here.</p></div></td></tr>{% endfor %}
+    <tr data-filter-empty hidden><td colspan="6"><div class="empty-state"><h3>No matching incidents</h3><p>Change the search or status filter.</p></div></td></tr>
+  </tbody></table></div>
+</div>
+{% endblock %}

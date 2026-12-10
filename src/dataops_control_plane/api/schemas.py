@@ -1,3 +1,5 @@
+import math
+import re
 from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID
@@ -299,6 +301,21 @@ class DataQualityReportCreate(BaseModel):
     checks: list[DataQualityCheck] = Field(min_length=1, max_length=50)
     dataset: DataQualityDataset
     generated_at: datetime
+    # Schema 1.1: numeric batch profile used by the anomaly model, e.g.
+    # {"null_rate.price": 0.002, "duplicate_rate.sku": 0.0, "mean.price": 182000.0}
+    profile: dict[str, float] | None = Field(default=None, max_length=64)
+
+    @field_validator("profile")
+    @classmethod
+    def require_finite_profile(cls, value: dict[str, float] | None) -> dict[str, float] | None:
+        if value is None:
+            return value
+        for name, number in value.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,127}", name):
+                raise ValueError("profile metric names must match [a-z][a-z0-9_.-]*")
+            if not math.isfinite(number):
+                raise ValueError("profile metrics must be finite numbers")
+        return value
 
     @field_validator("generated_at")
     @classmethod
@@ -322,19 +339,46 @@ class DataQualityReportCreate(BaseModel):
         return self
 
 
+class AnomalyVerdict(BaseModel):
+    is_anomaly: bool
+    score: float
+    max_robust_z: float | None = None
+    triggered_by: list[str] = Field(default_factory=list)
+    model_version: str
+
+
 class DataQualityReportReceipt(BaseModel):
     report_id: UUID
     run_id: UUID
     checksum: str
     duplicate: bool
+    anomaly: AnomalyVerdict | None = None
 
 
 class IncidentStatus(StrEnum):
     OPEN = "OPEN"
     COLLECTING_EVIDENCE = "COLLECTING_EVIDENCE"
     ANALYZING = "ANALYZING"
+    ANALYSIS_FAILED = "ANALYSIS_FAILED"
     ACTION_REQUIRED = "ACTION_REQUIRED"
+    RECOVERING = "RECOVERING"
     RESOLVED = "RESOLVED"
+
+
+class AutomationJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    incident_id: UUID
+    trigger: str
+    status: str
+    stage: str
+    attempts: int
+    max_attempts: int
+    last_error: str | None
+    available_at: datetime
+    created_at: datetime
+    updated_at: datetime
 
 
 class IncidentRead(BaseModel):

@@ -52,7 +52,7 @@ Trạng thái tại thời điểm cập nhật:
 - Batch dữ liệu mẫu bằng Pandas. ✅ M3
 - Great Expectations checks cho schema drift, null, duplicate, range và volume. ✅ M3
 - Report JSON versioned được Agent upload và Evidence Collector gắn citation. ✅ M3
-- Isolation Forest cho anomaly scenario.
+- Isolation Forest + robust z cho anomaly scenario, train trên Colab. ✅ 12/2026 (docs/16)
 - Docker image version theo commit SHA.
 - Raw → staging → verification → publish.
 
@@ -87,6 +87,11 @@ Trạng thái tại thời điểm cập nhật:
 - Provider integration record, member invitation và token rotation/authentication audit.
 - Image `dataops-platform` gồm API + UI, phát hành Docker Hub.
 - Docker Compose, volume, healthcheck, upgrade/backup/rollback guide.
+
+### Giai đoạn 7b — Tự động hóa khép kín ✅ 12/2026
+
+- Hàng đợi tự động hóa bền, policy 3 mức, Web UI incident/automation (docs/16).
+- Provider thứ hai: Jenkins (banthuocsi.vn) với executor `dataops-recovery`.
 
 ### Giai đoạn 8 — Chứng minh đa nền tảng
 

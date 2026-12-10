@@ -80,6 +80,9 @@ def collect_incident_evidence(
     report_candidate = _data_quality_report_candidate(session, run)
     if report_candidate is not None:
         candidates.append(report_candidate)
+    anomaly_candidate = _anomaly_score_candidate(session, run)
+    if anomaly_candidate is not None:
+        candidates.append(anomaly_candidate)
     warnings: list[CollectionWarning] = []
 
     try:
@@ -194,6 +197,42 @@ def _pipeline_metadata_candidate(run: PipelineRun) -> EvidenceCandidate:
         source_uri=f"postgresql://pipeline-runs/{run.id}",
         excerpt=json.dumps(metadata, sort_keys=True, separators=(",", ":")),
         metadata=metadata,
+    )
+
+
+def _anomaly_score_candidate(session: Session, run: PipelineRun) -> EvidenceCandidate | None:
+    report = session.exec(
+        select(PipelineReport)
+        .where(
+            PipelineReport.pipeline_run_id == run.id,
+            PipelineReport.report_type == "anomaly-score",
+        )
+        .order_by(PipelineReport.received_at.desc())
+    ).first()
+    if report is None:
+        return None
+    payload = report.payload
+    lines = [
+        f"Isolation Forest anomaly score {payload.get('score')} "
+        f"(threshold {payload.get('threshold')}, anomalous={payload.get('is_anomaly')}, "
+        f"model {payload.get('model_version')})",
+    ]
+    for item in payload.get("contributions", []) or []:
+        if isinstance(item, dict):
+            lines.append(
+                f"- {item.get('feature')}: observed {item.get('value')}, "
+                f"typical {item.get('typical')}, robust z {item.get('robust_z')}"
+            )
+    return EvidenceCandidate(
+        evidence_type="ANOMALY_SCORE",
+        source_uri=report.source_uri,
+        excerpt="\n".join(lines)[:MAX_EVIDENCE_EXCERPT_CHARS],
+        metadata={
+            "report_id": str(report.id),
+            "run_id": str(run.id),
+            "report_type": report.report_type,
+            "checksum": report.checksum,
+        },
     )
 
 

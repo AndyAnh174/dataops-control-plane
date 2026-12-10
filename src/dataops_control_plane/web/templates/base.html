@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light">
   <title>{{ page_title }} · DataOps</title>
-  <link rel="stylesheet" href="/static/app.css?v=20261106-nav"><script src="/static/app.js?v=20261106-nav" defer></script>
+  <link rel="stylesheet" href="/static/app.css?v=20261210-automation"><script src="/static/app.js?v=20261210-automation" defer></script>
 </head>
 <body class="{% if user %}app-layout{% else %}auth-page{% endif %}">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -13,7 +13,8 @@
   <aside class="sidebar" aria-label="Application navigation">
     <a class="brand" href="/app"><span class="brand-mark" aria-hidden="true">{{ icon("activity", 20) }}</span><span>DataOps<small>Platform</small></span></a>
     <div class="sidebar-section"><p class="nav-label">Workspace</p><nav>
-      <a class="nav-item {% if not project %}is-active{% endif %}" href="/app" {% if not project %}aria-current="page"{% endif %}>{{ icon("projects") }} Projects</a>
+      <a class="nav-item {% if not project and page_section != 'incidents' %}is-active{% endif %}" href="/app" {% if not project and page_section != 'incidents' %}aria-current="page"{% endif %}>{{ icon("projects") }} Projects</a>
+      <a class="nav-item {% if page_section == 'incidents' %}is-active{% endif %}" href="/app/incidents" {% if page_section == 'incidents' %}aria-current="page"{% endif %}>{{ icon("shield") }} Incidents</a>
       {% if project %}
       <p class="nav-label current-project-label">Current project</p>
       <a class="nav-item project-context" href="/app/projects/{{ project.id }}" title="{{ project.name }}">{{ icon("folder") }} <span>{{ project.name }}</span></a>
