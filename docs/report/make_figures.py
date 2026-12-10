@@ -232,7 +232,7 @@ def benchmark_pipeline():
     box(ax, 34, 46, 30, 10, "Train: 400 batch bình thường", GREEN, size=9.5)
     box(ax, 34, 33, 30, 10, "Hiệu chỉnh: 300 batch bình thường", GREEN, size=9.5)
     box(ax, 34, 14, 30, 16, "Test: 480 batch\n200 bình thường + 240 lỗi lặng\n(6 loại) + 40 lỗi hiển nhiên (2 loại)", ORANGE, size=9.5)
-    box(ax, 70, 30, 24, 16, "Profile số\n14 đặc trưng\n(dataops-cli profile)", PURPLE, size=9.5)
+    box(ax, 70, 30, 24, 16, "Profile số\n15 đặc trưng\n(dataops-cli profile)", PURPLE, size=9.5)
     box(ax, 100, 30, 28, 22, "So sánh 5 phương pháp\nrules · z-score cổ điển ·\nIsolation Forest · robust z ·\nhybrid (IF hoặc robust z)", PURPLE, size=9.5)
     box(ax, 134, 30, 24, 22, "Precision · Recall\nF1 · FPR\nRecall lỗi lặng\nRecall theo loại lỗi", GREY, size=9.5)
     box(ax, 70, 4, 88, 14, "Chạy 2 nơi: máy local (Python 3.11) và Google Colab (Python 3.13, scikit-learn 1.9.1)\n"
