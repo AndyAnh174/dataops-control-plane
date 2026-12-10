@@ -1,5 +1,22 @@
-from pydantic import SecretStr
+import hashlib
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+EMBEDDING_DEFAULTS = {
+    "ollama": ("http://localhost:11434", "bge-m3:567m"),
+    "openai": ("https://api.openai.com/v1", "text-embedding-3-small"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-embedding-001"),
+    "voyage": ("https://api.voyageai.com/v1", "voyage-4-lite"),
+}
+LLM_DEFAULTS = {
+    "ollama": ("http://localhost:11434", "gemma4:e2b"),
+    "openai": ("https://api.openai.com/v1", "gpt-4.1-mini"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta", "gemini-3.8-flash"),
+    "anthropic": ("https://api.anthropic.com/v1", "claude-sonnet-4-5"),
+}
 
 
 class Settings(BaseSettings):
@@ -8,6 +25,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     database_url: str = "sqlite:///./dataops.db"
@@ -23,14 +41,27 @@ class Settings(BaseSettings):
     elasticsearch_ca_certs: str | None = None
     elasticsearch_verify_certs: bool = True
     elasticsearch_log_retention: str = "30d"
-    embedding_url: str = "http://localhost:11434"
-    embedding_model: str = "bge-m3:567m"
-    embedding_dimensions: int = 1024
-    embedding_timeout_seconds: float = 60.0
-    llm_url: str = "http://localhost:11434"
-    llm_model: str = "gemma4:e2b"
-    llm_timeout_seconds: float = 300.0
+    ollama_url: str = "http://localhost:11434"
+    embedding_provider: Literal["ollama", "openai", "gemini", "voyage", "openai_compatible"] = (
+        "ollama"
+    )
+    embedding_url: str = ""
+    embedding_model: str = Field(default="", max_length=100)
+    embedding_api_key: SecretStr | None = None
+    embedding_dimensions: int = Field(default=1024, ge=1, le=4096)
+    embedding_request_dimensions: bool = True
+    embedding_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_provider: Literal["ollama", "openai", "gemini", "anthropic", "openai_compatible"] = "ollama"
+    llm_url: str = ""
+    llm_model: str = Field(default="", max_length=100)
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=300.0, gt=0)
     llm_context_tokens: int = 8_192
+    llm_max_output_tokens: int = Field(default=1200, ge=1)
+    llm_response_format: Literal["json_schema", "json_object"] = "json_schema"
+    llm_token_limit_parameter: Literal["max_completion_tokens", "max_tokens"] = (
+        "max_completion_tokens"
+    )
     rca_prompt_version: str = "rca-v1"
     rca_context_max_chars: int = 16_000
     github_api_url: str = "https://api.github.com"
@@ -38,3 +69,52 @@ class Settings(BaseSettings):
     github_recovery_token: SecretStr | None = None
     github_recovery_workflow: str = "dataops-recovery.yml"
     github_recovery_timeout_seconds: float = 15.0
+
+    @model_validator(mode="after")
+    def configure_ai_providers(self) -> "Settings":
+        for kind, defaults in (("embedding", EMBEDDING_DEFAULTS), ("llm", LLM_DEFAULTS)):
+            provider = getattr(self, f"{kind}_provider")
+            url, model = defaults.get(provider, ("", ""))
+            if provider == "ollama":
+                url = self.ollama_url
+            configured_url = (getattr(self, f"{kind}_url") or url).strip().rstrip("/")
+            configured_model = (getattr(self, f"{kind}_model") or model).strip()
+            if not configured_url or not configured_model:
+                raise ValueError(
+                    f"DATAOPS_{kind.upper()}_URL and MODEL are required for {provider}"
+                )
+            parsed_url = urlsplit(configured_url)
+            if (
+                parsed_url.scheme not in {"http", "https"}
+                or not parsed_url.hostname
+                or parsed_url.username is not None
+                or parsed_url.password is not None
+                or parsed_url.query
+                or parsed_url.fragment
+            ):
+                raise ValueError(
+                    f"DATAOPS_{kind.upper()}_URL must be an HTTP(S) base URL without credentials"
+                )
+            api_key = getattr(self, f"{kind}_api_key")
+            if provider not in {"ollama", "openai_compatible"} and (
+                api_key is None or not api_key.get_secret_value().strip()
+            ):
+                raise ValueError(f"DATAOPS_{kind.upper()}_API_KEY is required for {provider}")
+            setattr(self, f"{kind}_url", configured_url)
+            setattr(self, f"{kind}_model", configured_model)
+        return self
+
+    @property
+    def embedding_index_suffix(self) -> str:
+        # Retain the original BGE-M3 index for existing Ollama installations.
+        if (
+            self.embedding_provider == "ollama"
+            and self.embedding_model == "bge-m3:567m"
+            and self.embedding_dimensions == 1024
+        ):
+            return ""
+        identity = (
+            f"{self.embedding_provider}\0{self.embedding_url}\0"
+            f"{self.embedding_model}\0{self.embedding_dimensions}"
+        )
+        return "-" + hashlib.sha256(identity.encode()).hexdigest()[:16]

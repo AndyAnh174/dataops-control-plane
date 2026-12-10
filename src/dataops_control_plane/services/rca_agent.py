@@ -125,7 +125,14 @@ class RCAAgent:
     def analyze(self, session: Session, incident: Incident | None) -> RCAAnalysisResult:
         if incident is None:
             raise ValueError("Incident is required")
-        input_checksum = _analysis_input_checksum(session, incident)
+        input_checksum = _analysis_input_checksum(
+            session,
+            incident,
+            embedding_identity=getattr(
+                self._retriever, "embedding_identity", self._retriever.embedding_model
+            ),
+            llm_identity=getattr(self._llm_client, "identity", self._llm_client.model_name),
+        )
         existing = session.exec(
             select(RCAReport)
             .where(
@@ -273,7 +280,9 @@ class RCAAgent:
         self._llm_client.close()
 
 
-def _analysis_input_checksum(session: Session, incident: Incident) -> str:
+def _analysis_input_checksum(
+    session: Session, incident: Incident, *, embedding_identity: str, llm_identity: str
+) -> str:
     run = session.get(PipelineRun, incident.pipeline_run_id)
     if run is None:
         raise RuntimeError(f"Incident {incident.id} references an unknown pipeline run")
@@ -287,6 +296,8 @@ def _analysis_input_checksum(session: Session, incident: Incident) -> str:
     canonical = json.dumps(
         {
             "incident_id": str(incident.id),
+            "embedding_identity": embedding_identity,
+            "llm_identity": llm_identity,
             "run": {
                 "provider": run.provider,
                 "project_ref": run.project_ref,

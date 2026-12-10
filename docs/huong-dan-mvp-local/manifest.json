@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-06",
+  "source_sha": "6690cd238cd447ecc29c0787015af5db05f00ce9",
+  "pages": 12,
+  "screenshots": [
+    "owner.jpg",
+    "project-local.jpg",
+    "tokens.jpg",
+    "runs.jpg",
+    "logs.jpg",
+    "incident-before-ai.jpg"
+  ],
+  "cloud_live_verified": false,
+  "real_agent_fixture_verified": true
+}

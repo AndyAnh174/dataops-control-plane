@@ -270,6 +270,44 @@ def test_graph_generates_one_structured_rca_from_current_evidence_and_retrieval(
     assert llm.calls[0]["schema"]["type"] == "object"
 
 
+def test_changing_embedding_provider_invalidates_cached_rca() -> None:
+    """A new retrieval space must not reuse an RCA generated using the old embedder."""
+    engine = _engine()
+    _seed_incident(engine)
+    retriever = FakeRetriever()
+    llm = FakeLLMClient()
+    agent = RCAAgent(retriever, llm)
+    with Session(engine) as session:
+        incident = session.get(Incident, INCIDENT_ID)
+        original = agent.analyze(session, incident)
+        retriever.embedding_model = "voyage/custom-embedding"
+        updated = agent.analyze(session, incident)
+        duplicate = agent.analyze(session, incident)
+        assert updated.duplicate is False
+        assert updated.report.id != original.report.id
+        assert updated.report.embedding_model == "voyage/custom-embedding"
+        assert len(llm.calls) == 2
+        assert duplicate.duplicate is True
+        assert duplicate.report.id == updated.report.id
+
+
+def test_changing_llm_endpoint_invalidates_cached_rca_for_the_same_model_alias() -> None:
+    """Two compatible servers can expose the same alias for different models."""
+    engine = _engine()
+    _seed_incident(engine)
+    llm = FakeLLMClient()
+    llm.identity = "compatible/model@https://first.test/v1"
+    agent = RCAAgent(FakeRetriever(), llm)
+    with Session(engine) as session:
+        incident = session.get(Incident, INCIDENT_ID)
+        original = agent.analyze(session, incident)
+        llm.identity = "compatible/model@https://second.test/v1"
+        updated = agent.analyze(session, incident)
+        assert updated.duplicate is False
+        assert updated.report.id != original.report.id
+        assert len(llm.calls) == 2
+
+
 def test_graph_rejects_a_claim_that_cites_evidence_from_another_incident() -> None:
     """Catches hallucinated citation IDs passing the evidence quality gate."""
     engine = _engine()

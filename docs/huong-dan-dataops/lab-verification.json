@@ -1,0 +1,8 @@
+{
+  "evidence_count": 2,
+  "runbook_result": "created",
+  "analysis_status": "VALIDATED",
+  "model": "illustration-only-no-real-llm",
+  "real_model_calls": 0,
+  "note": "Synthetic documentation sandbox; real HTTP/session/graph, fake LLM and embedding"
+}

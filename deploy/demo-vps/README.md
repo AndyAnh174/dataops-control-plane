@@ -7,6 +7,11 @@ The Compose file is deployed to `192.168.1.53:/opt/dataops-demo/control-plane/co
 Runtime secrets remain only in the existing `control-plane.env` and `.env` files on that host.
 Nginx runs on `192.168.1.80`; only the DataOps Console site is managed by these files.
 
+The template accepts independent AI provider/key settings documented in
+[AI providers](../../docs/14-ai-providers.md). The currently pinned image predates those adapters;
+build/publish and select a new image before using them. For cloud providers, explicitly replace
+the Ollama URL and model in the host environment as well as setting provider and API key.
+
 ## Deploy
 
 Back up PostgreSQL before deploying a version that may create or migrate tables. Then validate

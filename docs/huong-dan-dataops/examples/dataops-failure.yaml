@@ -1,0 +1,9 @@
+# Use only in the guide's disposable demo repository/branch.
+# Copy this file to dataops.yaml before committing the failure scenario.
+version: 1
+pipeline:
+  stages:
+    - name: smoke-test
+      run: python -c "print('DataOps Agent connected')"
+    - name: data-quality
+      run: python -c "raise ValueError('DEMO ONLY - amount range validation failed')"

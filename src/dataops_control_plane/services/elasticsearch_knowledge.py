@@ -91,6 +91,9 @@ class ElasticsearchKnowledgeStore:
         return cls(
             Elasticsearch(settings.elasticsearch_url, **client_options),
             dimensions=settings.embedding_dimensions,
+            index_name=INDEX_NAME + settings.embedding_index_suffix,
+            alias_name=INDEX_ALIAS + settings.embedding_index_suffix,
+            index_template_name=INDEX_TEMPLATE_NAME + settings.embedding_index_suffix,
         )
 
     def ensure_resources(self) -> None:

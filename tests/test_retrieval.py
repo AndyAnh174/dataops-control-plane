@@ -26,8 +26,10 @@ class DeterministicEmbeddingProvider:
 
     def __init__(self) -> None:
         self.embedded_texts: list[str] = []
+        self.input_types: list[str] = []
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed(self, texts: Sequence[str], *, input_type: str = "document") -> list[list[float]]:
+        self.input_types.append(input_type)
         embeddings: list[list[float]] = []
         for text in texts:
             self.embedded_texts.append(text)
@@ -47,7 +49,7 @@ class DeterministicEmbeddingProvider:
 
 
 class UnavailableEmbeddingProvider(DeterministicEmbeddingProvider):
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed(self, texts: Sequence[str], *, input_type: str = "document") -> list[list[float]]:
         raise EmbeddingUnavailable("Embedding service is temporarily unavailable")
 
 
@@ -201,6 +203,20 @@ def test_long_document_keeps_full_bm25_text_but_bounds_the_embedding_input() -> 
     assert len(embedder.embedded_texts[0]) <= 1_800
     assert "amount range" in embedder.embedded_texts[0]
     assert "schema drift at the end" in embedder.embedded_texts[0]
+
+
+def test_retriever_distinguishes_document_and_query_embeddings() -> None:
+    """Catches asymmetric embedding models receiving document tasks for a search query."""
+    embedder = DeterministicEmbeddingProvider()
+    retriever = HybridRetriever(InMemoryKnowledgeStore(), embedder)
+    retriever.index_document(
+        document_type="RUNBOOK",
+        title="Schema drift",
+        content="Check renamed columns",
+        source_uri="dataops://runbooks/schema",
+    )
+    retriever.search("schema drift", top_k=1, filters=KnowledgeFilter())
+    assert embedder.input_types == ["document", "query"]
 
 
 @pytest.fixture

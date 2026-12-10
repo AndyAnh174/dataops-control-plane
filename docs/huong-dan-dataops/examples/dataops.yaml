@@ -1,0 +1,5 @@
+version: 1
+pipeline:
+  stages:
+    - name: smoke-test
+      run: python -c "print('DataOps Agent connected')"

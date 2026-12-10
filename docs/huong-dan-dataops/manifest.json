@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-06",
+  "control_plane_sha": "1e1674614c878fc1f6e4e19ca6d1192dac663ddd",
+  "agent_sha": "c1570c5c1d6d3f9e754541c41885dd6ef127f83c",
+  "pdf": "D:\\HCMUTE\\tieuluan\\output\\pdf\\huong-dan-dataops-agent-control-plane.pdf",
+  "pages": 23,
+  "used_screenshots": [
+    "01-owner-setup.jpg",
+    "03-create-project.jpg",
+    "06-agent-tokens.jpg",
+    "12-github-secret-form.jpg",
+    "05-agent-setup.jpg",
+    "07-pipeline-runs.jpg",
+    "11-github-failed-run.jpg",
+    "08-run-error-log.jpg",
+    "09-rca-example.jpg",
+    "10-recovery-policy.jpg"
+  ],
+  "real_model_calls_during_authoring": 0,
+  "ai_preflight": {
+    "public_ollama": "timeout_10s",
+    "lan_ollama": "timeout_8s"
+  },
+  "lab_verification": "HTTP session, evidence, runbook and analyze passed with fake LLM/embedding"
+}
