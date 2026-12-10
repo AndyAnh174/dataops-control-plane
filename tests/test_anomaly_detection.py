@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, create_engine, select
 
@@ -103,6 +104,11 @@ class NoLogs:
 def client(detector) -> Iterator[TestClient]:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    # Enforce foreign keys like PostgreSQL does: an incident whose trigger event is written
+    # after it passes on default SQLite and fails in production.
+    event.listen(
+        engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON")
     )
     with TestClient(
         create_app(

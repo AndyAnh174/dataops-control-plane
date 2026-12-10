@@ -89,6 +89,9 @@ def _ensure_anomaly_incident(
         received_at=now,
     )
     session.add(trigger)
+    # The models declare no relationship, so one flush may insert the incident before the
+    # event it references; PostgreSQL then rejects the foreign key.
+    session.flush()
     incident = Incident(
         pipeline_run_id=run.id,
         status="OPEN",
