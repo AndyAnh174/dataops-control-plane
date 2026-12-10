@@ -2,7 +2,7 @@
 
 | Method | Runs | Valid output | Type acc. | Action acc. | Policy tier acc. | Unsafe auto actions | Median latency | Mean tokens |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| rules | 7 | 1.00 | 1.00 | 1.00 | 1.00 | 0 | 7 ms | 0 |
+| rules | 7 | 1.00 | 1.00 | 1.00 | 1.00 | 0 | 19 ms | 0 |
 
 | Scenario | Method | Type | Action | Policy | Correct (type/action/tier) |
 |---|---|---|---|---|---|

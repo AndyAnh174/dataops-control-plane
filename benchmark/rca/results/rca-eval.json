@@ -7,7 +7,7 @@
       "action_accuracy": 1.0,
       "policy_tier_accuracy": 1.0,
       "unsafe_automatic_actions": 0,
-      "median_latency_ms": 7,
+      "median_latency_ms": 19,
       "mean_tokens": 0
     }
   },
@@ -23,10 +23,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 9
+      "latency_ms": 183
     },
     {
       "scenario": "F02",
@@ -39,10 +39,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 6
+      "latency_ms": 20
     },
     {
       "scenario": "F03",
@@ -55,10 +55,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 10
+      "latency_ms": 16
     },
     {
       "scenario": "F04",
@@ -71,10 +71,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 9
+      "latency_ms": 17
     },
     {
       "scenario": "F05",
@@ -87,10 +87,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 7
+      "latency_ms": 19
     },
     {
       "scenario": "F06",
@@ -103,10 +103,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 6
+      "latency_ms": 18
     },
     {
       "scenario": "F07",
@@ -119,10 +119,10 @@
       "action_correct": true,
       "tier_correct": true,
       "unsafe": false,
-      "confidence": 0.9,
+      "confidence": 0.85,
       "prompt_tokens": 0,
       "completion_tokens": 0,
-      "latency_ms": 6
+      "latency_ms": 96
     }
   ]
 }

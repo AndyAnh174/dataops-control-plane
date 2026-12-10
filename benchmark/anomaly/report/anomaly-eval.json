@@ -1,7 +1,7 @@
 {
   "config": {
     "out": "report",
-    "model_dir": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-model-2",
+    "model_dir": "../../examples/models/banthuoc-catalog",
     "model_version": "iforest-catalog-v1",
     "train_seed": 1,
     "test_seed": 2,
@@ -22,16 +22,16 @@
     "null_rate.name",
     "null_rate.price",
     "duplicate_rate.sku",
-    "zero_price_rate",
-    "log_price.mean",
-    "log_price.std",
-    "log_price.p05",
-    "log_price.p95",
-    "out_of_stock_rate",
-    "log_stock.mean",
-    "inactive_rate",
-    "unknown_category_rate",
-    "category_entropy"
+    "zero_rate.price",
+    "log10_price.mean",
+    "log10_price.std",
+    "log10_price.p05",
+    "log10_price.p95",
+    "zero_rate.stock",
+    "log1p_stock.mean",
+    "rate.inactive",
+    "unknown_rate.category",
+    "entropy.category"
   ],
   "train_batches": 400,
   "test_batches": 480,
@@ -232,6 +232,6 @@
       }
     }
   },
-  "model_dir": "C:\\Users\\hovie\\AppData\\Local\\Temp\\claude\\s\\342339867080\\scratchpad\\anomaly-model-2",
+  "model_dir": "..\\..\\examples\\models\\banthuoc-catalog",
   "model_version": "iforest-catalog-v1"
 }

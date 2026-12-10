@@ -42,16 +42,18 @@ class Settings(BaseSettings):
     elasticsearch_verify_certs: bool = True
     elasticsearch_log_retention: str = "30d"
     ollama_url: str = "http://localhost:11434"
-    embedding_provider: Literal["ollama", "openai", "gemini", "voyage", "openai_compatible"] = (
-        "ollama"
-    )
+    embedding_provider: Literal[
+        "ollama", "openai", "gemini", "voyage", "openai_compatible", "none"
+    ] = "ollama"
     embedding_url: str = ""
     embedding_model: str = Field(default="", max_length=100)
     embedding_api_key: SecretStr | None = None
     embedding_dimensions: int = Field(default=1024, ge=1, le=4096)
     embedding_request_dimensions: bool = True
     embedding_timeout_seconds: float = Field(default=60.0, gt=0)
-    llm_provider: Literal["ollama", "openai", "gemini", "anthropic", "openai_compatible"] = "ollama"
+    llm_provider: Literal[
+        "ollama", "openai", "gemini", "anthropic", "openai_compatible", "rules"
+    ] = "ollama"
     llm_url: str = ""
     llm_model: str = Field(default="", max_length=100)
     llm_api_key: SecretStr | None = None
@@ -83,13 +85,28 @@ class Settings(BaseSettings):
     # When false every mutating action needs human approval (policy tier 3 for all).
     automatic_recovery_enabled: bool = False
     automatic_retry_limit: int = Field(default=2, ge=0, le=5)
-    # Data-quality anomaly detection (Isolation Forest) model artifact.
+    # Data-quality anomaly model: one model directory, or a directory of per-project models
+    # named <provider>__<owner>__<repo> plus an optional "default".
     anomaly_model_path: str = ""
+    # Provider-neutral recovery: POST a signed JSON request to the CI (any provider without a
+    # dedicated executor). The CI performs the action and calls the verification endpoint.
+    recovery_webhook_url: str = ""
+    recovery_webhook_secret: SecretStr | None = None
+    recovery_webhook_timeout_seconds: float = 15.0
+
+    @model_validator(mode="after")
+    def ignore_blank_agent_token(self) -> "Settings":
+        # An empty instance token would match a request that sends no token at all.
+        if self.agent_token is not None and not self.agent_token.get_secret_value().strip():
+            self.agent_token = None
+        return self
 
     @model_validator(mode="after")
     def configure_ai_providers(self) -> "Settings":
         for kind, defaults in (("embedding", EMBEDDING_DEFAULTS), ("llm", LLM_DEFAULTS)):
             provider = getattr(self, f"{kind}_provider")
+            if provider in {"none", "rules"}:  # offline: no endpoint to validate
+                continue
             url, model = defaults.get(provider, ("", ""))
             if provider == "ollama":
                 url = self.ollama_url

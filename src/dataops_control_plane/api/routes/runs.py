@@ -65,7 +65,7 @@ def post_data_quality_report(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=str(exc),
         ) from exc
-    detector = getattr(request.app.state, "anomaly_detector", None)
+    detector = request.app.state.anomaly_models.for_project(run.provider, run.project_ref)
     scored = None
     if detector is not None and not result.duplicate:
         settings = request.app.state.settings

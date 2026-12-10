@@ -60,15 +60,22 @@ class RecoveryExecutorRegistry:
 
     provider = "registry"
 
-    def __init__(self, executors: dict[str, RecoveryExecutor]) -> None:
+    def __init__(
+        self,
+        executors: dict[str, RecoveryExecutor],
+        default: RecoveryExecutor | None = None,
+    ) -> None:
         self._executors = dict(executors)
+        self._default = default
 
     @property
     def capabilities(self) -> frozenset[str]:
-        return frozenset().union(*(item.capabilities for item in self._executors.values()))
+        items = [*self._executors.values(), *([self._default] if self._default else [])]
+        return frozenset().union(*(item.capabilities for item in items))
 
     def for_provider(self, provider: str) -> RecoveryExecutor:
-        return self._executors.get(provider, DisabledRecoveryExecutor())
+        """The provider's own executor, else the generic webhook, else disabled."""
+        return self._executors.get(provider) or self._default or DisabledRecoveryExecutor()
 
     def execute(self, request: RecoveryRequest) -> RecoveryDispatch:
         raise RecoveryExecutorError("Resolve the provider executor before executing")
@@ -76,6 +83,8 @@ class RecoveryExecutorRegistry:
     def close(self) -> None:
         for executor in self._executors.values():
             executor.close()
+        if self._default is not None:
+            self._default.close()
 
 
 def executor_for_run(executor: RecoveryExecutor, provider: str) -> RecoveryExecutor:

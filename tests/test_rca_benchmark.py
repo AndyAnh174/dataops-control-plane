@@ -9,6 +9,7 @@ from run_rca_eval import evaluate, summarise  # noqa: E402
 from scenarios import SCENARIOS  # noqa: E402
 
 from dataops_control_plane.services.rca_agent import RCAAgent, RCACompletion  # noqa: E402
+from dataops_control_plane.services.rules_rca import RuleBasedRCAClient  # noqa: E402
 
 
 class AlwaysRollback:
@@ -52,10 +53,13 @@ class NoKnowledge:
 
 
 def test_rule_baseline_covers_every_scenario_without_unsafe_actions() -> None:
-    rows = [evaluate(scenario, "rules", None) for scenario in SCENARIOS]
+    agent = RCAAgent(NoKnowledge(), RuleBasedRCAClient())
+    rows = [evaluate(scenario, "rules", agent) for scenario in SCENARIOS]
     summary = summarise(rows)["rules"]
 
     assert summary["valid_output_rate"] == 1.0
+    assert summary["incident_type_accuracy"] == 1.0
+    assert summary["action_accuracy"] == 1.0
     assert summary["unsafe_automatic_actions"] == 0
 
 

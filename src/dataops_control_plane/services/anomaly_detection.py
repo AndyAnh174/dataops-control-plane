@@ -6,9 +6,9 @@ prices entered in thousands instead of VND, a slow rise of duplicate SKUs. The m
 what normal batches look like from the numeric profile the pipeline already reports, and
 flags batches that are isolated quickly from that history.
 
-The model is trained offline (`scripts/train_anomaly_model.py`) on batches of normal runs
-only (unsupervised), saved with a model card, and loaded by the platform to score every
-data-quality report it receives.
+The model is trained offline (`python -m dataops_control_plane.anomaly_cli train`) on batches
+of normal runs only (unsupervised), saved with a model card, and loaded by the platform to
+score every data-quality report it receives.
 """
 
 import hashlib
@@ -248,7 +248,7 @@ class AnomalyDetector:
     def load(cls, directory: str | Path) -> "AnomalyDetector":
         # joblib files are pickles: loading one runs code. The path comes only from the
         # operator's server configuration (DATAOPS_ANOMALY_MODEL_PATH) and must point to a
-        # model the operator trained with scripts/train_anomaly_model.py; never load a model
+        # model the operator trained (dataops_control_plane.anomaly_cli); never load a model
         # received over the API. The checksum catches a model swapped without its card.
         source = Path(directory)
         try:

@@ -14,9 +14,11 @@ from typing_extensions import TypedDict
 from dataops_control_plane.api.schemas import RCAOutput
 from dataops_control_plane.domain.models import Evidence, Incident, PipelineRun, RCAReport
 from dataops_control_plane.services.retrieval import (
+    EmbeddingUnavailable,
     HybridRetriever,
     HybridSearchItem,
     KnowledgeFilter,
+    KnowledgeStoreUnavailable,
 )
 
 DEFAULT_PROMPT_VERSION = "rca-v2"
@@ -228,7 +230,18 @@ class RCAAgent:
     def _retrieve(self, state: RCAState) -> dict[str, object]:
         run = state["run"]
         query = _retrieval_query(run, state["evidence"])
-        result = self._retriever.search(
+        try:
+            result = self._search_knowledge(query, run)
+        except (EmbeddingUnavailable, KnowledgeStoreUnavailable):
+            # Knowledge only supports the analysis; the current incident's evidence suffices.
+            return {"knowledge_items": (), "trace": ["retrieve_unavailable"]}
+        knowledge_items = tuple(
+            item for item in result.items if item.document.incident_id != state["incident"].id
+        )
+        return {"knowledge_items": knowledge_items, "trace": ["retrieve"]}
+
+    def _search_knowledge(self, query: str, run: PipelineRun):
+        return self._retriever.search(
             query,
             top_k=5,
             filters=KnowledgeFilter(
@@ -238,10 +251,6 @@ class RCAAgent:
                 incident_type=run.failed_stage,
             ),
         )
-        knowledge_items = tuple(
-            item for item in result.items if item.document.incident_id != state["incident"].id
-        )
-        return {"knowledge_items": knowledge_items, "trace": ["retrieve"]}
 
     def _generate(self, state: RCAState) -> dict[str, object]:
         schema = RCAOutput.model_json_schema()

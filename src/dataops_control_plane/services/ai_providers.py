@@ -7,6 +7,7 @@ from dataops_control_plane.services.ollama_embeddings import OllamaEmbeddingProv
 from dataops_control_plane.services.ollama_rca import OllamaRCAClient
 from dataops_control_plane.services.rca_agent import RCAClient
 from dataops_control_plane.services.retrieval import EmbeddingProvider
+from dataops_control_plane.services.rules_rca import NoEmbeddingProvider, RuleBasedRCAClient
 
 
 def _http_client(
@@ -36,6 +37,8 @@ def create_embedding_provider(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> EmbeddingProvider:
+    if settings.embedding_provider == "none":
+        return NoEmbeddingProvider()
     client = _http_client(settings, "embedding", transport)
     if settings.embedding_provider == "ollama":
         return OllamaEmbeddingProvider(
@@ -57,6 +60,8 @@ def create_rca_client(
     *,
     transport: httpx.BaseTransport | None = None,
 ) -> RCAClient:
+    if settings.llm_provider == "rules":
+        return RuleBasedRCAClient()
     client = _http_client(settings, "llm", transport)
     if settings.llm_provider == "ollama":
         return OllamaRCAClient(

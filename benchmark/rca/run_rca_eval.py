@@ -4,8 +4,9 @@
     python benchmark/rca/run_rca_eval.py --methods rules,llm --repeats 3
         # llm uses DATAOPS_LLM_PROVIDER / _URL / _MODEL / _API_KEY like the platform
 
-Every scenario runs through the platform's own code: evidence collection, the RCA step
-(rule baseline or the LangGraph agent with the configured LLM), then `recovery-v2` with
+Every scenario runs through the platform's own code: evidence collection, the LangGraph RCA
+agent (with the built-in rule engine `DATAOPS_LLM_PROVIDER=rules`, or the configured LLM), then
+`recovery-v2` with
 automatic recovery enabled. Knowledge retrieval is disabled (no Elasticsearch needed), so
 the LLM numbers measure "LLM + evidence" without RAG; enable it later for the full system.
 
@@ -29,23 +30,23 @@ sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from scenarios import SCENARIOS, Scenario  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
-from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
+from sqlmodel import Session, SQLModel, create_engine  # noqa: E402
 
 from dataops_control_plane.domain.models import (  # noqa: E402
-    Evidence,
     Incident,
     PipelineReport,
     PipelineRun,
     ProcessedEvent,
     Project,
-    RCAReport,
 )
 from dataops_control_plane.services.evidence import collect_incident_evidence  # noqa: E402
 from dataops_control_plane.services.pipeline_logs import PipelineLogDocument  # noqa: E402
+from dataops_control_plane.services.rca_agent import RCAAgent  # noqa: E402
 from dataops_control_plane.services.recovery_policy import (  # noqa: E402
     AutomationPolicy,
     create_recovery_plan,
 )
+from dataops_control_plane.services.rules_rca import RuleBasedRCAClient  # noqa: E402
 
 PROJECT_REF = "AndyAnh174/BanThuoc-SEO"
 
@@ -149,77 +150,6 @@ def seed_incident(engine, scenario: Scenario) -> UUID:
         return incident.id
 
 
-def rule_based_rca(session: Session, incident: Incident) -> RCAReport:
-    """Baseline 1 (docs/07 7.4): keyword and report rules over the collected evidence."""
-    evidence = list(session.exec(select(Evidence).where(Evidence.incident_id == incident.id)))
-    text = "\n".join(item.excerpt for item in evidence).lower()
-    citations = [item.citation_id for item in evidence if item.evidence_type != "PIPELINE_METADATA"]
-    failed_checks: list[str] = []
-    for item in evidence:
-        if item.evidence_type == "DATA_QUALITY_REPORT":
-            try:
-                payload = json.loads(item.excerpt)
-            except ValueError:
-                continue
-            failed_checks += [c["id"] for c in payload.get("checks", []) if not c.get("success")]
-    keyword_rules = [
-        (
-            ("timed out", "connection reset", "temporarily unavailable"),
-            "SOURCE_TIMEOUT",
-            "RETRY",
-            {},
-        ),
-        (("oomkilled", "exit code 137", "memoryerror"), "RESOURCE_EXHAUSTION", "ESCALATE", {}),
-        (
-            ("smoke test failed", "crashloopbackoff", "importerror"),
-            "IMAGE_CRASH",
-            "ROLLBACK_IMAGE",
-            {"strategy": "rollout_undo", "deployments": ["backend"]},
-        ),
-    ]
-    incident_type, action, parameters = "UNKNOWN", "ESCALATE", {}
-    matched = next(
-        (rule for rule in keyword_rules if any(keyword in text for keyword in rule[0])), None
-    )
-    if matched is not None:
-        _, incident_type, action, parameters = matched
-    elif failed_checks:
-        prefix = failed_checks[0].split(".")[0]
-        incident_type = {"schema": "SCHEMA_DRIFT", "completeness": "MISSING_VALUES"}.get(
-            prefix, "DATA_QUALITY_VALIDITY"
-        )
-        action, parameters = "QUARANTINE", {"scope": "batch"}
-    elif "isolation forest anomaly score" in text:
-        incident_type = "VOLUME_ANOMALY" if "- row_count:" in text else "DATA_QUALITY_VALIDITY"
-        action, parameters = "QUARANTINE", {"scope": "batch"}
-    report = RCAReport(
-        incident_id=incident.id,
-        analysis_status="VALIDATED",
-        incident_type=incident_type,
-        root_cause=f"Rule baseline classified the failure as {incident_type}",
-        confidence=0.9 if incident_type != "UNKNOWN" else 0.3,
-        evidence_claims=[{"citation_id": cid, "claim": "matched rule"} for cid in citations[:2]],
-        knowledge_document_ids=[],
-        recommended_action={
-            "type": action,
-            "rationale": "rule baseline",
-            "parameters": parameters,
-            "requires_human_approval": action not in {"ESCALATE", "NO_ACTION"},
-        },
-        missing_information=[],
-        input_checksum=sha256(text.encode()).hexdigest(),
-        model_name="rule-baseline",
-        embedding_model="none",
-        prompt_version="rules-v1",
-        llm_calls=0,
-        graph_trace=["rules"],
-        created_at=datetime.now(UTC),
-    )
-    session.add(report)
-    session.commit()
-    return report
-
-
 def evaluate(scenario: Scenario, method: str, agent) -> dict[str, object]:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
@@ -231,10 +161,7 @@ def evaluate(scenario: Scenario, method: str, agent) -> dict[str, object]:
     with Session(engine) as session:
         incident = session.get(Incident, incident_id)
         try:
-            if method == "rules":
-                report = rule_based_rca(session, incident)
-            else:
-                report = agent.analyze(session, incident).report
+            report = agent.analyze(session, incident).report
         except Exception as exc:  # noqa: BLE001 - an invalid answer is a measured outcome
             result |= {"valid": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
             result["latency_ms"] = round((time.perf_counter() - started) * 1000)
@@ -335,14 +262,15 @@ def main() -> None:
     parser.add_argument("--out", default=str(HERE / "results"))
     args = parser.parse_args()
     methods = [item.strip() for item in args.methods.split(",") if item.strip()]
-    agent = None
+    agents = {
+        "rules": RCAAgent(NoKnowledge(), RuleBasedRCAClient()),
+    }
     if "llm" in methods:
         from dataops_control_plane.config import Settings
         from dataops_control_plane.services.ai_providers import create_rca_client
-        from dataops_control_plane.services.rca_agent import RCAAgent
 
         settings = Settings()
-        agent = RCAAgent(
+        agents["llm"] = RCAAgent(
             NoKnowledge(),
             create_rca_client(settings),
             prompt_version=settings.rca_prompt_version,
@@ -353,7 +281,7 @@ def main() -> None:
         repeats = 1 if method == "rules" else args.repeats
         for scenario in SCENARIOS:
             for _ in range(repeats):
-                rows.append(evaluate(scenario, method, agent))
+                rows.append(evaluate(scenario, method, agents[method]))
                 print(json.dumps(rows[-1], ensure_ascii=False), flush=True)
     summary = summarise(rows)
     out = Path(args.out)

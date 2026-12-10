@@ -1,0 +1,19 @@
+{
+  "contract": {"name": "banthuoc-catalog", "version": "1"},
+  "encoding": "utf-8-sig",
+  "required_columns": ["Mã SKU", "Tên sản phẩm", "Ngành hàng", "Trạng thái", "Giá (đã VAT)", "Tồn kho DN", "Tồn kho HN", "Tồn kho BD"],
+  "fields": {
+    "sku": {"column": "Mã SKU", "null_rate": true, "key": true},
+    "name": {"column": "Tên sản phẩm", "null_rate": true},
+    "price": {"column": "Giá (đã VAT)", "null_rate": true, "zero_rate": true, "numeric": "log10", "stats": ["mean", "std", "p05", "p95"]},
+    "stock": {"columns": ["Tồn kho DN", "Tồn kho HN", "Tồn kho BD"], "zero_rate": true, "numeric": "log1p", "stats": ["mean"]},
+    "status": {"column": "Trạng thái", "value_rates": {"inactive": ["Ngưng bán"]}},
+    "category": {"column": "Ngành hàng", "allowed": ["Thuốc", "Thực phẩm chức năng", "Dược mỹ phẩm", "Thiết bị và vật tư y tế", "Hàng tiêu dùng"]}
+  },
+  "rules": {
+    "min_rows": 100,
+    "max_null_rate": {"sku": 0, "price": 0.10},
+    "max_duplicate_rate": {"sku": 0.05},
+    "max_zero_rate": {"price": 0.05}
+  }
+}

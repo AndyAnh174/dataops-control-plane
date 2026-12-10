@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.engine import Engine
 from sqlmodel import create_engine
@@ -28,6 +29,7 @@ from dataops_control_plane.services.anomaly_detection import (
     AnomalyDetector,
     AnomalyModelUnavailable,
 )
+from dataops_control_plane.services.anomaly_models import AnomalyModelRegistry
 from dataops_control_plane.services.elasticsearch_knowledge import ElasticsearchKnowledgeStore
 from dataops_control_plane.services.elasticsearch_logs import ElasticsearchPipelineLogStore
 from dataops_control_plane.services.evidence import EvidenceSource
@@ -44,6 +46,7 @@ from dataops_control_plane.services.recovery_execution import (
 )
 from dataops_control_plane.services.recovery_policy import automation_policy
 from dataops_control_plane.services.retrieval import HybridRetriever
+from dataops_control_plane.services.webhook_recovery import WebhookRecoveryExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -63,9 +66,12 @@ def build_recovery_executor(settings: Settings) -> RecoveryExecutor:
         executors["github"] = GitHubActionsRecoveryExecutor.from_settings(settings)
     if settings.jenkins_url and settings.jenkins_api_token is not None:
         executors["jenkins"] = JenkinsRecoveryExecutor.from_settings(settings)
-    if not executors:
+    webhook = (
+        WebhookRecoveryExecutor.from_settings(settings) if settings.recovery_webhook_url else None
+    )
+    if not executors and webhook is None:
         return DisabledRecoveryExecutor()
-    return RecoveryExecutorRegistry(executors)
+    return RecoveryExecutorRegistry(executors, default=webhook)
 
 
 def create_app(
@@ -99,11 +105,13 @@ def create_app(
         incident_recovery_executor = recovery_executor
     else:
         incident_recovery_executor = build_recovery_executor(settings)
+    anomaly_models = AnomalyModelRegistry(default=anomaly_detector)
     if anomaly_detector is None and settings.anomaly_model_path:
         try:
-            anomaly_detector = AnomalyDetector.load(settings.anomaly_model_path)
-        except AnomalyModelUnavailable:
-            logger.warning("Anomaly model not loaded from %s", settings.anomaly_model_path)
+            anomaly_models = AnomalyModelRegistry.load(settings.anomaly_model_path)
+            logger.info("Anomaly models loaded: %s", ", ".join(anomaly_models.names) or "none")
+        except (AnomalyModelUnavailable, OSError):
+            logger.warning("Anomaly models not loaded from %s", settings.anomaly_model_path)
     automation_context = AutomationContext(
         log_store=pipeline_log_store,
         evidence_sources=provider_evidence_sources,
@@ -153,7 +161,7 @@ def create_app(
     application.state.settings = settings
     application.state.automation_context = automation_context
     application.state.automation_worker = None
-    application.state.anomaly_detector = anomaly_detector
+    application.state.anomaly_models = anomaly_models
 
     @application.middleware("http")
     async def add_browser_security_headers(request: Request, call_next):
@@ -169,6 +177,15 @@ def create_app(
 
     web_root = Path(__file__).resolve().parent / "web"
     application.mount("/static", StaticFiles(directory=web_root / "static"), name="static")
+
+    @application.get("/agent/dataops-cli.py", tags=["agent"], response_class=FileResponse)
+    def download_cli() -> FileResponse:
+        """The CI client, so a pipeline can fetch the version matching this platform."""
+        return FileResponse(
+            Path(__file__).resolve().parent / "agent" / "dataops_cli.py",
+            media_type="text/x-python; charset=utf-8",
+            filename="dataops-cli.py",
+        )
 
     @application.get("/health", tags=["system"])
     def health() -> HealthResponse:
