@@ -22,3 +22,7 @@ build/
 *-cache.tar.gz
 api-runtime-image.tar
 api-runtime-image.tar.gz
+
+# Release install files
+!.env.release.example
+/models/

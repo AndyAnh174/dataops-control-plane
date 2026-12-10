@@ -1,0 +1,107 @@
+# DataOps Platform installed from a published image: no source checkout or build needed.
+#
+#   1. Copy .env.release.example to .env and set DATAOPS_POSTGRES_PASSWORD.
+#   2. docker compose -f compose.release.yaml up -d
+#   3. Open http://localhost:8000, create the owner account, a project and an integration token.
+#
+# The defaults run fully offline: rule-based RCA, no embeddings, no external AI service.
+# See docs/17-install-and-integrate.md for CI integration (Jenkins, GitLab, GitHub Actions).
+name: dataops
+
+services:
+  platform:
+    image: ${DATAOPS_IMAGE:-ghcr.io/andyanh174/dataops-control-plane:latest}
+    environment:
+      DATAOPS_DATABASE_URL: postgresql+psycopg://dataops:${DATAOPS_POSTGRES_PASSWORD:?set DATAOPS_POSTGRES_PASSWORD}@postgres:5432/dataops
+      DATAOPS_PUBLIC_URL: ${DATAOPS_PUBLIC_URL:-http://localhost:8000}
+      DATAOPS_WEB_SESSION_COOKIE_SECURE: ${DATAOPS_WEB_SESSION_COOKIE_SECURE:-false}
+      DATAOPS_WEB_SESSION_TTL_HOURS: ${DATAOPS_WEB_SESSION_TTL_HOURS:-12}
+      DATAOPS_ELASTICSEARCH_URL: http://elasticsearch:9200
+      DATAOPS_ELASTICSEARCH_LOG_RETENTION: ${DATAOPS_ELASTICSEARCH_LOG_RETENTION:-30d}
+      # AI: "rules" + "none" need nothing external. Switch to ollama/openai/gemini/... later.
+      DATAOPS_LLM_PROVIDER: ${DATAOPS_LLM_PROVIDER:-rules}
+      DATAOPS_LLM_URL: ${DATAOPS_LLM_URL:-}
+      DATAOPS_LLM_MODEL: ${DATAOPS_LLM_MODEL:-}
+      DATAOPS_LLM_API_KEY: ${DATAOPS_LLM_API_KEY:-}
+      DATAOPS_EMBEDDING_PROVIDER: ${DATAOPS_EMBEDDING_PROVIDER:-none}
+      DATAOPS_EMBEDDING_URL: ${DATAOPS_EMBEDDING_URL:-}
+      DATAOPS_EMBEDDING_MODEL: ${DATAOPS_EMBEDDING_MODEL:-}
+      DATAOPS_EMBEDDING_API_KEY: ${DATAOPS_EMBEDDING_API_KEY:-}
+      DATAOPS_OLLAMA_URL: ${DATAOPS_OLLAMA_URL:-http://ollama:11434}
+      # Incident automation: evidence -> RCA -> policy -> recovery.
+      DATAOPS_AUTOMATION_WORKER_ENABLED: ${DATAOPS_AUTOMATION_WORKER_ENABLED:-true}
+      DATAOPS_AUTOMATION_START_DELAY_SECONDS: ${DATAOPS_AUTOMATION_START_DELAY_SECONDS:-20}
+      DATAOPS_AUTOMATIC_RECOVERY_ENABLED: ${DATAOPS_AUTOMATIC_RECOVERY_ENABLED:-false}
+      DATAOPS_AUTOMATIC_RETRY_LIMIT: ${DATAOPS_AUTOMATIC_RETRY_LIMIT:-2}
+      # Anomaly models: ./models/<provider>__<owner>__<repo>/ per project, ./models/default/ for the rest.
+      DATAOPS_ANOMALY_MODEL_PATH: /models
+      # Recovery executors (all optional). Without one, recovery stays a manual step.
+      DATAOPS_JENKINS_URL: ${DATAOPS_JENKINS_URL:-}
+      DATAOPS_JENKINS_USER: ${DATAOPS_JENKINS_USER:-}
+      DATAOPS_JENKINS_API_TOKEN: ${DATAOPS_JENKINS_API_TOKEN:-}
+      DATAOPS_JENKINS_RECOVERY_JOB: ${DATAOPS_JENKINS_RECOVERY_JOB:-dataops-recovery}
+      DATAOPS_GITHUB_TOKEN: ${DATAOPS_GITHUB_TOKEN:-}
+      DATAOPS_GITHUB_RECOVERY_TOKEN: ${DATAOPS_GITHUB_RECOVERY_TOKEN:-}
+      DATAOPS_GITHUB_RECOVERY_WORKFLOW: ${DATAOPS_GITHUB_RECOVERY_WORKFLOW:-dataops-recovery.yml}
+      DATAOPS_RECOVERY_WEBHOOK_URL: ${DATAOPS_RECOVERY_WEBHOOK_URL:-}
+      DATAOPS_RECOVERY_WEBHOOK_SECRET: ${DATAOPS_RECOVERY_WEBHOOK_SECRET:-}
+    volumes:
+      - ${DATAOPS_MODELS_DIR:-./models}:/models:ro
+    ports:
+      - "${DATAOPS_BIND_ADDRESS:-127.0.0.1}:${DATAOPS_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: dataops
+      POSTGRES_USER: dataops
+      POSTGRES_PASSWORD: ${DATAOPS_POSTGRES_PASSWORD:?set DATAOPS_POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dataops -d dataops"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  elasticsearch:
+    image: elasticsearch:9.4.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    mem_limit: 1280m
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl --fail --silent 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s' > /dev/null
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  # Optional local LLM: docker compose -f compose.release.yaml --profile ollama up -d
+  # then set DATAOPS_LLM_PROVIDER=ollama and pull a model inside the container.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  elasticsearch_data:
+  ollama_data:

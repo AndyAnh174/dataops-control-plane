@@ -25,6 +25,7 @@ from dataops_control_plane.services.incident_automation import latest_automation
 from dataops_control_plane.services.pipeline_logs import LogStoreUnavailable
 from dataops_control_plane.services.provider_onboarding import (
     build_github_onboarding,
+    build_gitlab_onboarding,
     build_jenkins_onboarding,
 )
 from dataops_control_plane.services.web_identity import (
@@ -40,6 +41,12 @@ from dataops_control_plane.services.web_projects import (
     require_project_access,
     require_workspace_membership,
 )
+
+ONBOARDING_BUILDERS = {
+    "github": build_github_onboarding,
+    "gitlab": build_gitlab_onboarding,
+    "jenkins": build_jenkins_onboarding,
+}
 
 router = APIRouter(tags=["web-ui"], include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[2] / "web" / "templates")
@@ -213,15 +220,13 @@ def project_page(project_id: UUID, request: Request, session: SessionDep):
             "runs": runs,
             "incident_by_run": incident_by_run,
             "onboarding": (
-                {"github": build_github_onboarding, "jenkins": build_jenkins_onboarding}[
-                    project.provider
-                ](
+                ONBOARDING_BUILDERS[project.provider](
                     project,
                     public_url=(
                         request.app.state.settings.public_url or str(request.base_url).rstrip("/")
                     ),
                 )
-                if project.provider in {"github", "jenkins"}
+                if project.provider in ONBOARDING_BUILDERS
                 else None
             ),
         },

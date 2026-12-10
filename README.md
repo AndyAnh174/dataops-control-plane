@@ -119,6 +119,8 @@ dependency bắt buộc của bản self-hosted đầu tiên.
 - [Policy Engine và Recovery M6](docs/11-policy-and-recovery.md)
 - [Web Platform, onboarding và phân phối self-hosted](docs/12-web-platform-and-onboarding.md)
 - [Cấu hình LLM và embedding nhiều provider](docs/14-ai-providers.md)
+- [Tự động hóa, kiểm thử dữ liệu bằng ML và Jenkins](docs/16-automation-ml-jenkins.md)
+- [Cài đặt từ image và gắn vào một dự án khác](docs/17-install-and-integrate.md)
 
 ## Trạng thái
 
@@ -451,6 +453,21 @@ Chạy integration test thật với Elasticsearch local:
 $env:DATAOPS_TEST_ELASTICSEARCH_URL = "http://127.0.0.1:9201"
 uv run pytest tests/test_elasticsearch_logs.py tests/test_elasticsearch_knowledge.py
 ```
+
+## Dùng cho dự án của bạn (cài từ image)
+
+Không cần mã nguồn. Tải `compose.release.yaml` và `.env.release.example`, đặt mật khẩu Postgres,
+rồi chạy:
+
+```bash
+docker compose -f compose.release.yaml up -d      # http://localhost:8000
+```
+
+Mặc định chạy offline: RCA bằng bộ luật, không cần LLM. Trong CI của dự án chỉ cần
+`dataops-cli`, một file Python chuẩn do Platform phát tại `/agent/dataops-cli.py`. Lệnh này báo
+trạng thái build, kiểm thử dữ liệu theo file cấu hình JSON và chặn batch bất thường bằng model
+riêng của project. Hướng dẫn đầy đủ cho Jenkins, GitLab, GitHub Actions, cách train model và job
+phục hồi: [docs/17-install-and-integrate.md](docs/17-install-and-integrate.md).
 
 ## Container image
 
