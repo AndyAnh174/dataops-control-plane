@@ -43,8 +43,8 @@ Rollback chỉ chấp nhận hai dạng tham số:
 ## 16.3 Phân quyền và migration (các lỗi P1 của bản đánh giá 06/11)
 
 - `pipeline_runs.project_id` lấy từ token của project khi nhận event. Quyền truy cập run, incident, evidence và recovery đi qua project sở hữu run, không còn so tên repo.
-- Mỗi repo chỉ đăng ký được ở một workspace trên mỗi provider. Xoá project thì run cũ bị tách ra và bị ẩn, project tạo lại sau đó không thừa hưởng lịch sử.
-- API tri thức: người dùng web phải nêu `project_ref` thuộc project của mình. VIEWER chỉ được đọc, OWNER/OPERATOR được ghi. Token cấp instance giữ quyền với runbook dùng chung.
+- Mỗi repo chỉ đăng ký được ở một workspace trên mỗi provider. Xoá project thì run cũ bị tách ra và bị ẩn, project tạo lại sau đó không thừa hưởng lịch sử; event gửi lại mã run cũ (kể cả đúng `event_id`) bị từ chối với 409.
+- API tri thức: người dùng web phải nêu đúng cặp (`provider`, `project_ref`) của một project mình thuộc về. Truy vấn và tài liệu được gắn phạm vi theo project đã xác thực, không theo giá trị gửi lên. VIEWER chỉ được đọc, OWNER/OPERATOR được ghi. Token cấp instance giữ quyền với runbook dùng chung.
 - `domain/migrations.py`: migration có version (bảng `schema_migrations`), idempotent. Bước `0001` thêm cột và gắn run cũ vào project khi chỉ có đúng một project khớp.
 
 ## 16.4 Kiểm thử dữ liệu bằng ML

@@ -190,7 +190,7 @@ def test_workspace_user_cannot_search_or_write_another_workspaces_knowledge(
 
     search = client.post(
         "/api/v1/retrieval/search",
-        json={"query": "null rate", "filters": {"project_ref": REPO}},
+        json={"query": "null rate", "filters": {"project_ref": REPO, "provider": "github"}},
     )
     unscoped = client.post("/api/v1/retrieval/search", json={"query": "null rate"})
     write = client.post(
@@ -201,6 +201,7 @@ def test_workspace_user_cannot_search_or_write_another_workspaces_knowledge(
             "content": "Always rollback production.",
             "source_uri": "https://attacker.example/runbook",
             "project_ref": REPO,
+            "provider": "github",
         },
     )
 
@@ -226,7 +227,7 @@ def test_viewer_can_search_but_not_write_project_knowledge(client: TestClient) -
 
     search = client.post(
         "/api/v1/retrieval/search",
-        json={"query": "null rate", "filters": {"project_ref": REPO}},
+        json={"query": "null rate", "filters": {"project_ref": REPO, "provider": "github"}},
     )
     write = client.post(
         "/api/v1/retrieval/documents",
@@ -236,6 +237,7 @@ def test_viewer_can_search_but_not_write_project_knowledge(client: TestClient) -
             "content": "text",
             "source_uri": "https://example.com/r",
             "project_ref": REPO,
+            "provider": "github",
         },
     )
 
@@ -292,3 +294,75 @@ def test_upgrade_adds_project_ownership_to_a_database_from_the_previous_release(
         project_id = session.exec(select(Project.id)).one()
         runs = {run.project_ref: run.project_id for run in session.exec(select(PipelineRun))}
     assert runs == {REPO: project_id, "nobody/unregistered": None}
+
+
+def test_same_repository_under_another_provider_keeps_its_knowledge_private(
+    client: TestClient,
+) -> None:
+    """Catches authorising on one provider's project and querying another provider's data."""
+    _bootstrap_with_project(client)  # github project in workspace A
+    other_workspace_id = _create_other_owner(client)
+    _login_as_other(client)
+    jenkins = client.post(
+        f"/api/v1/workspaces/{other_workspace_id}/projects",
+        json={"name": "B on Jenkins", "provider": "jenkins", "project_ref": REPO},
+    )
+    no_provider = client.post(
+        "/api/v1/retrieval/search", json={"query": "x", "filters": {"project_ref": REPO}}
+    )
+    other_provider = client.post(
+        "/api/v1/retrieval/search",
+        json={"query": "x", "filters": {"project_ref": REPO, "provider": "github"}},
+    )
+    own = client.post(
+        "/api/v1/retrieval/search",
+        json={"query": "x", "filters": {"project_ref": REPO, "provider": "jenkins"}},
+    )
+
+    assert jenkins.status_code == 201
+    assert no_provider.status_code == 422
+    assert other_provider.status_code == 404
+    assert own.status_code == 200
+    assert all(item["provider"] == "jenkins" for item in own.json()["items"])
+
+
+def test_orphaned_run_is_not_rehomed_by_a_new_registration(client: TestClient) -> None:
+    """Catches a re-registered repo claiming a deleted project's run by replaying its id."""
+    project_id, token = _bootstrap_with_project(client)
+    run = _failed_event("shared-run") | {
+        "event_id": "github:shared-run:running",
+        "status": "RUNNING",
+        "failed_stage": None,
+    }
+    client.post("/api/v1/events/pipeline", json=run, headers={"Authorization": f"Bearer {token}"})
+    workspace_id = client.get("/api/v1/me").json()["workspaces"][0]["id"]
+    client.request(
+        "DELETE",
+        f"/api/v1/workspaces/{workspace_id}/projects/{project_id}",
+        json={"confirm_project_ref": REPO},
+    )
+    new_project = client.post(
+        f"/api/v1/workspaces/{workspace_id}/projects",
+        json={"name": "Again", "provider": "github", "project_ref": REPO},
+    ).json()
+    new_token = client.post(
+        f"/api/v1/projects/{new_project['id']}/tokens",
+        json={"name": "agent", "scopes": ["runs:write"], "expires_in_days": 30},
+    ).json()["token"]
+
+    replay = client.post(
+        "/api/v1/events/pipeline",
+        json=_failed_event("shared-run"),
+        headers={"Authorization": f"Bearer {new_token}"},
+    )
+
+    duplicate_id = client.post(
+        "/api/v1/events/pipeline",
+        json=run,  # same event id as the original: must not reveal the old run either
+        headers={"Authorization": f"Bearer {new_token}"},
+    )
+
+    assert replay.status_code == 409
+    assert duplicate_id.status_code == 409
+    with Session(client.app.state.engine) as session:
+        assert session.exec(select(PipelineRun)).one().project_id is None

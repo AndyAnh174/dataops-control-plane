@@ -45,7 +45,7 @@ def index_knowledge_document(
     session: SessionDep,
     retriever: HybridRetrieverDep,
 ) -> KnowledgeDocumentReceipt:
-    _require_knowledge_scope(
+    project = _require_knowledge_scope(
         session,
         principal,
         provider=request.provider,
@@ -58,8 +58,9 @@ def index_knowledge_document(
             title=request.title,
             content=request.content,
             source_uri=request.source_uri,
-            project_ref=request.project_ref,
-            provider=request.provider,
+            # Scope from the authorised project, never from the raw request values.
+            project_ref=project.project_ref if project else request.project_ref,
+            provider=project.provider if project else request.provider,
             incident_type=request.incident_type,
             environment=request.environment,
             version=request.version,
@@ -79,7 +80,7 @@ def search_knowledge(
     session: SessionDep,
     retriever: HybridRetrieverDep,
 ) -> HybridSearchResponse:
-    _require_knowledge_scope(
+    project = _require_knowledge_scope(
         session,
         principal,
         provider=request.filters.provider,
@@ -87,9 +88,9 @@ def search_knowledge(
         allowed_roles=None,
     )
     filters = KnowledgeFilter(
-        project_ref=request.filters.project_ref,
+        project_ref=project.project_ref if project else request.filters.project_ref,
         document_types=tuple(request.filters.document_types),
-        provider=request.filters.provider,
+        provider=project.provider if project else request.filters.provider,
         incident_type=request.filters.incident_type,
         environment=request.filters.environment,
         created_after=request.filters.created_after,
@@ -119,35 +120,37 @@ def _require_knowledge_scope(
     provider: str | None,
     project_ref: str | None,
     allowed_roles: set[str] | None,
-) -> None:
-    """Web users read and write knowledge only inside a project they belong to.
+) -> Project | None:
+    """Web users read and write knowledge only inside one project they belong to.
 
-    Instance-level operator tokens keep access to shared runbooks; a browser session must
-    name its project, so it can neither read another workspace's incidents nor inject
-    content into their RAG context.
+    Instance-level operator tokens keep access to shared runbooks (returns None). A browser
+    session must name the exact (provider, project_ref); the caller then scopes the
+    query or document with that authorised project, so the same repository registered
+    under another provider and workspace stays out of reach.
     """
     if principal.authentication_type != "web-session" or principal.user_id is None:
-        return
-    if project_ref is None:
+        return None
+    if project_ref is None or provider is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="project_ref is required for workspace users",
+            detail="provider and project_ref are required for workspace users",
         )
-    statement = select(Project).where(Project.project_ref == project_ref)
-    if provider is not None:
-        statement = statement.where(Project.provider == provider)
-    for project in session.exec(statement).all():
-        try:
-            require_project_access(
-                session,
-                project_id=project.id,
-                user_id=principal.user_id,
-                allowed_roles=allowed_roles,
-            )
-        except (ProjectNotFound, WorkspacePermissionDenied):
-            continue
-        return
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    project = session.exec(
+        select(Project).where(Project.project_ref == project_ref, Project.provider == provider)
+    ).first()
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    try:
+        return require_project_access(
+            session,
+            project_id=project.id,
+            user_id=principal.user_id,
+            allowed_roles=allowed_roles,
+        )
+    except (ProjectNotFound, WorkspacePermissionDenied) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Project not found"
+        ) from exc
 
 
 def _index_receipt(result: KnowledgeIndexResult) -> KnowledgeDocumentReceipt:

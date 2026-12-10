@@ -10,6 +10,10 @@ from dataops_control_plane.domain.models import Incident, PipelineRun, Processed
 from dataops_control_plane.services.incident_automation import enqueue_incident_automation
 
 
+class PipelineRunOwnershipConflict(ValueError):
+    pass
+
+
 class InvalidPipelineTransition(ValueError):
     def __init__(self, current_status: str, next_status: str) -> None:
         super().__init__(f"Invalid pipeline status transition: {current_status} -> {next_status}")
@@ -96,10 +100,6 @@ def ensure_incident_for_failed_run(
     )
 
 
-class PipelineRunOwnershipConflict(ValueError):
-    pass
-
-
 def ingest_pipeline_event(
     session: Session,
     event: PipelineEventCreate,
@@ -108,8 +108,10 @@ def ingest_pipeline_event(
 ) -> tuple[PipelineRun, bool]:
     processed_event = session.get(ProcessedEvent, event.event_id)
     if processed_event is not None:
-        existing_run = session.get(PipelineRun, processed_event.pipeline_run_id)
-        return cast(PipelineRun, existing_run), True
+        existing_run = cast(PipelineRun, session.get(PipelineRun, processed_event.pipeline_run_id))
+        if project_id is not None and existing_run.project_id != project_id:
+            raise PipelineRunOwnershipConflict("Pipeline run belongs to another project")
+        return existing_run, True
 
     statement = select(PipelineRun).where(
         PipelineRun.provider == event.provider,
@@ -121,10 +123,11 @@ def ingest_pipeline_event(
     if run is None:
         return create_pipeline_run(session, event, project_id, automation), False
 
-    if project_id is not None and run.project_id not in {None, project_id}:
+    # Ownership is fixed when the run is created. An orphan run (its project was deleted,
+    # or it arrived before any registration) is never re-homed by a later event: that
+    # would hand its incidents and evidence to whoever registers the repository next.
+    if project_id is not None and run.project_id != project_id:
         raise PipelineRunOwnershipConflict("Pipeline run belongs to another project")
-    if run.project_id is None and project_id is not None:
-        run.project_id = project_id
     ensure_valid_transition(run.status, event.status.value)
     run.status = event.status.value
     run.failed_stage = event.failed_stage
