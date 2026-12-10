@@ -511,3 +511,71 @@ def test_existing_ollama_configuration_and_output_token_limit_are_preserved() ->
         }
     finally:
         llm.close()
+
+
+def test_deepseek_is_called_in_json_mode_with_its_token_field() -> None:
+    """Catches DeepSeek requests using JSON Schema or a token field its chat API rejects."""
+
+    def handler(request):
+        assert str(request.url) == "https://api.deepseek.com/chat/completions"
+        assert request.headers["Authorization"] == "Bearer deepseek-key"
+        body = json.loads(request.content)
+        assert body["model"] == "deepseek-chat"
+        assert body["response_format"] == {"type": "json_object"}
+        assert "max_tokens" in body and "max_completion_tokens" not in body
+        message = {"role": "assistant", "content": '{"root_cause": "column renamed"}'}
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": message}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 2},
+            },
+        )
+
+    # Compose files always pass the generic JSON Schema default; DeepSeek must ignore it.
+    configured = settings(
+        llm_provider="deepseek", llm_api_key="deepseek-key", llm_response_format="json_schema"
+    )
+    client = factories().create_rca_client(configured, transport=httpx.MockTransport(handler))
+    try:
+        result = client.generate(system_prompt="s", user_prompt="u", schema={"type": "object"})
+    finally:
+        client.close()
+    assert result.payload == {"root_cause": "column renamed"}
+    with pytest.raises(ValidationError):
+        settings(llm_provider="deepseek")
+
+
+def test_provider_settings_of_the_first_design_still_configure_the_provider() -> None:
+    """Catches installs configured with DATAOPS_DEEPSEEK_* / DATAOPS_GEMINI_* losing their AI."""
+    deepseek = settings(
+        llm_provider="deepseek",
+        llm_url="http://ollama:11434",  # generic Ollama defaults of the VPS compose file
+        llm_model="qwen3.5:4b",
+        deepseek_api_key="ds-key",
+        deepseek_base_url="https://api.deepseek.com",
+        deepseek_llm_model="deepseek-reasoner",
+    )
+    gemini = settings(
+        llm_provider="gemini",
+        embedding_provider="gemini",
+        gemini_api_key="g-key",
+        gemini_base_url="https://generativelanguage.googleapis.com",
+        gemini_llm_model="gemini-3.5-flash",
+        gemini_embedding_model="gemini-embedding-001",
+        gemini_embedding_dimensions=768,
+    )
+
+    assert (deepseek.llm_url, deepseek.llm_model) == (
+        "https://api.deepseek.com",
+        "deepseek-reasoner",
+    )
+    assert deepseek.llm_api_key.get_secret_value() == "ds-key"
+    assert gemini.llm_url == "https://generativelanguage.googleapis.com/v1beta"
+    assert gemini.embedding_url == gemini.llm_url
+    assert (gemini.llm_model, gemini.embedding_model) == (
+        "gemini-3.5-flash",
+        "gemini-embedding-001",
+    )
+    assert gemini.embedding_dimensions == 768
+    assert gemini.embedding_api_key.get_secret_value() == "g-key"

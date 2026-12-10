@@ -14,6 +14,7 @@ GitHub Agent tiếp tục gửi event/log/report về Control Plane; không cầ
 | `voyage` | Có | Không | `/v1/embeddings` |
 | `anthropic` | Không | Có | `/v1/messages` |
 | `openai_compatible` | Có nếu endpoint cung cấp embeddings | Có | OpenAI-compatible API |
+| `deepseek` | Không | Có | `/chat/completions` (JSON mode) |
 
 `openai_compatible` dùng được cho gateway hoặc dịch vụ local như vLLM/LM Studio khi endpoint
 và model hỗ trợ operation tương ứng. Độ tương thích được kiểm tra theo contract HTTP, không
@@ -146,6 +147,34 @@ Nếu endpoint hỗ trợ strict JSON Schema, dùng `json_schema`. Với `json_o
 schema trong prompt nhưng adapter chỉ yêu cầu JSON mode; Pydantic/citation/approval validation
 phía Control Plane tiếp tục bắt buộc. Không tự fallback sang provider khác hoặc retry trả phí.
 Các cloud adapter không áp đặt `temperature`, để không gửi tham số không tương thích reasoning model.
+
+## Ví dụ: DeepSeek
+
+```env
+DATAOPS_LLM_PROVIDER=deepseek
+DATAOPS_LLM_API_KEY=<DeepSeek API key>
+# URL mặc định https://api.deepseek.com, model mặc định deepseek-chat
+```
+
+DeepSeek chỉ có JSON mode, không có JSON Schema. Vì vậy với provider này Platform luôn gửi
+`response_format={"type":"json_object"}` và `max_tokens`, bỏ qua `DATAOPS_LLM_RESPONSE_FORMAT`
+và `DATAOPS_LLM_TOKEN_LIMIT_PARAMETER`. Schema đầu ra vẫn nằm trong system prompt và kết quả
+vẫn được kiểm tra như mọi provider khác.
+
+## Biến của thiết kế provider đầu tiên
+
+Thiết kế đầu (PR #2, #3) đặt biến riêng cho từng provider. Các biến này vẫn được đọc. Khi có giá
+trị, chúng cấu hình đúng provider đó và được ưu tiên hơn biến chung:
+
+| Biến cũ | Dùng khi | Tương đương |
+|---|---|---|
+| `DATAOPS_DEEPSEEK_API_KEY`, `_BASE_URL`, `_LLM_MODEL` | `DATAOPS_LLM_PROVIDER=deepseek` | `DATAOPS_LLM_API_KEY`, `_URL`, `_MODEL` |
+| `DATAOPS_GEMINI_API_KEY`, `_BASE_URL`, `_LLM_MODEL` | `DATAOPS_LLM_PROVIDER=gemini` | `DATAOPS_LLM_API_KEY`, `_URL`, `_MODEL` |
+| `DATAOPS_GEMINI_API_KEY`, `_BASE_URL`, `_EMBEDDING_MODEL`, `_EMBEDDING_DIMENSIONS` | `DATAOPS_EMBEDDING_PROVIDER=gemini` | `DATAOPS_EMBEDDING_API_KEY`, `_URL`, `_MODEL`, `_DIMENSIONS` |
+
+`DATAOPS_GEMINI_BASE_URL` cũ chỉ chứa host; Platform tự thêm `/v1beta`. Cài đặt mới nên dùng biến
+chung. Tên index tri thức được tính theo provider, URL, model và số chiều, nên một cài đặt từng
+dùng embedding Gemini của thiết kế cũ cần nạp lại runbook và incident vào index mới.
 
 ## Vector space và chuyển provider
 
