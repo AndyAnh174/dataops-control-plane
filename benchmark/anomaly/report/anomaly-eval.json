@@ -1,7 +1,7 @@
 {
   "config": {
-    "out": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-results",
-    "model_dir": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-model",
+    "out": "report",
+    "model_dir": "C:/Users/hovie/AppData/Local/Temp/claude/s/342339867080/scratchpad/anomaly-model-2",
     "model_version": "iforest-catalog-v1",
     "train_seed": 1,
     "test_seed": 2,
@@ -232,6 +232,6 @@
       }
     }
   },
-  "model_dir": "C:\\Users\\hovie\\AppData\\Local\\Temp\\claude\\s\\342339867080\\scratchpad\\anomaly-model",
+  "model_dir": "C:\\Users\\hovie\\AppData\\Local\\Temp\\claude\\s\\342339867080\\scratchpad\\anomaly-model-2",
   "model_version": "iforest-catalog-v1"
 }

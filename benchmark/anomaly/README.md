@@ -33,6 +33,23 @@ Train 400 batch bình thường, hiệu chỉnh 300, test 480 (200 bình thườ
 | Robust z | 0,989 | 0,986 | 0,988 | 0,015 | 0,983 |
 | **Kết hợp (triển khai)** | 0,982 | 0,989 | 0,986 | 0,025 | 0,988 |
 
+Bảng đầy đủ: [report/summary.md](report/summary.md); số liệu: [report/anomaly-eval.json](report/anomaly-eval.json); hình: `report/figures/`.
+
+![Recall theo từng loại lỗi](report/figures/recall_per_fault.png)
+
+## Tái lập trên Google Colab (10/12/2026)
+
+Notebook `colab_train_anomaly.ipynb` đã chạy trên Colab (Python 3.13.18, numpy 2.4.6,
+scikit-learn 1.9.1) từ nhánh `feat/automation-redesign`:
+
+- Toàn bộ bảng metric **trùng khớp** với lần chạy ở máy (Python 3.11.15).
+- Ngưỡng giống nhau đến mọi chữ số: Isolation Forest −0,5381770804218631, robust z 3,1481103709248157.
+- Checksum trong model card khớp với file model trên Colab.
+
+Kết luận: thí nghiệm tái lập được trên môi trường khác. Khi triển khai, dùng model train bằng
+Python 3.11.15, trùng với image Platform (`python:3.11.15-slim`), vì file joblib là pickle và
+nên nạp đúng phiên bản đã tạo ra nó.
+
 ## Nhận xét trung thực
 
 - Isolation Forest đứng riêng **yếu hơn** robust z trên tập này: mỗi lỗi mô phỏng chỉ làm lệch mạnh một đặc trưng, và IF phải chọn ngẫu nhiên đặc trưng để chia nên tín hiệu bị loãng giữa 15 chiều. IF cũng không phụ thuộc vào cách scale, nên chuẩn hoá không cải thiện được nó.

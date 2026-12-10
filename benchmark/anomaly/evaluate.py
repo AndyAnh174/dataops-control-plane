@@ -188,7 +188,7 @@ def _figures(directory: Path, labels, scores, threshold, results) -> None:
     methods = results["methods"]
     faults = list(next(iter(methods.values()))["recall_per_fault"])
     width = 0.8 / len(methods)
-    figure, axis = plt.subplots(figsize=(10, 4.5))
+    figure, axis = plt.subplots(figsize=(11.5, 4.5))
     for offset, (name, values) in enumerate(methods.items()):
         positions = np.arange(len(faults)) + offset * width
         axis.bar(positions, [values["recall_per_fault"][f] for f in faults], width, label=name)
@@ -196,7 +196,7 @@ def _figures(directory: Path, labels, scores, threshold, results) -> None:
     axis.set_xticklabels(faults, rotation=30, ha="right")
     axis.set_ylabel("recall")
     axis.set_ylim(0, 1.05)
-    axis.legend()
+    axis.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
     figure.tight_layout()
     figure.savefig(directory / "recall_per_fault.png", dpi=200)
     plt.close(figure)
