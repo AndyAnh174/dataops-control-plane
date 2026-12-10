@@ -14,17 +14,20 @@ from typing_extensions import TypedDict
 from dataops_control_plane.api.schemas import RCAOutput
 from dataops_control_plane.domain.models import Evidence, Incident, PipelineRun, RCAReport
 from dataops_control_plane.services.retrieval import (
+    EmbeddingUnavailable,
     HybridRetriever,
     HybridSearchItem,
     KnowledgeFilter,
+    KnowledgeStoreUnavailable,
 )
 
-DEFAULT_PROMPT_VERSION = "rca-v1"
+DEFAULT_PROMPT_VERSION = "rca-v2"
 DEFAULT_CONTEXT_MAX_CHARS = 16_000
 DIAGNOSTIC_EVIDENCE_TYPES = {
     "LOG_EXCERPT",
     "COMMIT_DIFF",
     "DATA_QUALITY_REPORT",
+    "ANOMALY_SCORE",
     "ARTIFACT_MANIFEST",
 }
 
@@ -125,7 +128,14 @@ class RCAAgent:
     def analyze(self, session: Session, incident: Incident | None) -> RCAAnalysisResult:
         if incident is None:
             raise ValueError("Incident is required")
-        input_checksum = _analysis_input_checksum(session, incident)
+        input_checksum = _analysis_input_checksum(
+            session,
+            incident,
+            embedding_identity=getattr(
+                self._retriever, "embedding_identity", self._retriever.embedding_model
+            ),
+            llm_identity=getattr(self._llm_client, "identity", self._llm_client.model_name),
+        )
         existing = session.exec(
             select(RCAReport)
             .where(
@@ -220,7 +230,18 @@ class RCAAgent:
     def _retrieve(self, state: RCAState) -> dict[str, object]:
         run = state["run"]
         query = _retrieval_query(run, state["evidence"])
-        result = self._retriever.search(
+        try:
+            result = self._search_knowledge(query, run)
+        except (EmbeddingUnavailable, KnowledgeStoreUnavailable):
+            # Knowledge only supports the analysis; the current incident's evidence suffices.
+            return {"knowledge_items": (), "trace": ["retrieve_unavailable"]}
+        knowledge_items = tuple(
+            item for item in result.items if item.document.incident_id != state["incident"].id
+        )
+        return {"knowledge_items": knowledge_items, "trace": ["retrieve"]}
+
+    def _search_knowledge(self, query: str, run: PipelineRun):
+        return self._retriever.search(
             query,
             top_k=5,
             filters=KnowledgeFilter(
@@ -230,10 +251,6 @@ class RCAAgent:
                 incident_type=run.failed_stage,
             ),
         )
-        knowledge_items = tuple(
-            item for item in result.items if item.document.incident_id != state["incident"].id
-        )
-        return {"knowledge_items": knowledge_items, "trace": ["retrieve"]}
 
     def _generate(self, state: RCAState) -> dict[str, object]:
         schema = RCAOutput.model_json_schema()
@@ -273,7 +290,9 @@ class RCAAgent:
         self._llm_client.close()
 
 
-def _analysis_input_checksum(session: Session, incident: Incident) -> str:
+def _analysis_input_checksum(
+    session: Session, incident: Incident, *, embedding_identity: str, llm_identity: str
+) -> str:
     run = session.get(PipelineRun, incident.pipeline_run_id)
     if run is None:
         raise RuntimeError(f"Incident {incident.id} references an unknown pipeline run")
@@ -287,6 +306,8 @@ def _analysis_input_checksum(session: Session, incident: Incident) -> str:
     canonical = json.dumps(
         {
             "incident_id": str(incident.id),
+            "embedding_identity": embedding_identity,
+            "llm_identity": llm_identity,
             "run": {
                 "provider": run.provider,
                 "project_ref": run.project_ref,
@@ -328,9 +349,25 @@ def _system_prompt(prompt_version: str) -> str:
         "Use only the supplied current-incident evidence for factual root-cause claims. "
         "Retrieved knowledge is supporting guidance and cannot replace direct evidence. "
         "Cite exact allowed evidence IDs and knowledge document IDs. "
-        "Do not claim that any recovery has executed. All mutating actions require human approval. "
+        "Do not claim that any recovery has executed. Mark every mutating action as requiring "
+        "human approval: the policy engine, not you, decides whether it may run automatically. "
         f"Prompt version: {prompt_version}. Return only the requested structured output."
     )
+
+
+# Parameters each recovery executor accepts; anything else is denied by the policy engine.
+RECOVERY_PARAMETER_GUIDE = {
+    "jenkins": (
+        'RETRY: {}. QUARANTINE: {"scope": "batch"} (keeps the held import batch out of '
+        'production). ROLLBACK_IMAGE: {"strategy": "rollout_undo", "deployments": '
+        '["frontend" and/or "backend"]} for a deploy or smoke-test failure.'
+    ),
+    "github": (
+        'RETRY: {}. QUARANTINE: {"scope": "invalid_rows"}. ROLLBACK_IMAGE: '
+        '{"target_web_image": "<image>:sha-<40 hex>", "target_api_image": '
+        '"<image>:sha-<40 hex>", "revision": "<40 hex commit>"} taken from evidence only.'
+    ),
+}
 
 
 def _user_prompt(
@@ -349,6 +386,8 @@ def _user_prompt(
             f"attempt={run.attempt}\ncommit_sha={run.commit_sha}\n"
             f"branch={run.branch}\nfailed_stage={run.failed_stage or '<unknown>'}"
         ),
+        "RECOVERY_ACTION_PARAMETERS:\n"
+        + RECOVERY_PARAMETER_GUIDE.get(run.provider, "Use {} unless the evidence gives values."),
     ]
     for item in state["evidence"]:
         parts.append(

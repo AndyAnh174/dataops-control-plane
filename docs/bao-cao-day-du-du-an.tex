@@ -1,0 +1,1862 @@
+% !TeX program = pdflatex
+% File độc lập: không cần ảnh ngoài, .bib hay \input.
+% Báo cáo hỗ trợ pdfLaTeX, XeLaTeX và LuaLaTeX. Nên biên dịch hai lần.
+% Bản thảo kỹ thuật: điền thông tin sinh viên và duyệt nội dung trước khi nộp.
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[a4paper,top=2.4cm,bottom=2.5cm,left=3.2cm,right=2.2cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+\else
+  \usepackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX}
+  \setmainfont{TeX Gyre Termes}
+  \setsansfont{TeX Gyre Heros}
+  \setmonofont{Latin Modern Mono}[Scale=0.88]
+\fi
+
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{bookmark}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyvrb}
+\usepackage{pdflscape}
+
+% -----------------------------------------------------------------------------
+% Thông tin cần điền trước khi nộp
+% -----------------------------------------------------------------------------
+\newcommand{\StudentName}{[HỌ VÀ TÊN SINH VIÊN]}
+\newcommand{\StudentID}{[MÃ SỐ SINH VIÊN]}
+\newcommand{\ClassName}{[LỚP]}
+\newcommand{\AdvisorName}{[GIẢNG VIÊN HƯỚNG DẪN]}
+\newcommand{\SnapshotDate}{03/10/2026}
+
+% -----------------------------------------------------------------------------
+% Màu sắc và định dạng
+% -----------------------------------------------------------------------------
+\definecolor{DataOpsBlue}{HTML}{164E63}
+\definecolor{DataOpsCyan}{HTML}{0891B2}
+\definecolor{DataOpsGreen}{HTML}{15803D}
+\definecolor{DataOpsAmber}{HTML}{B45309}
+\definecolor{DataOpsRed}{HTML}{B91C1C}
+\definecolor{DataOpsGray}{HTML}{475569}
+\definecolor{DataOpsLight}{HTML}{F1F5F9}
+
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=DataOpsBlue,
+  urlcolor=DataOpsCyan,
+  citecolor=DataOpsGreen,
+  pdftitle={Báo cáo đầy đủ dự án DataOps Control Plane},
+  pdfauthor={\StudentName}
+}
+\urlstyle{tt}
+
+\setstretch{1.28}
+\setlength{\parindent}{1.2cm}
+\setlength{\parskip}{0.22em}
+\setlength{\emergencystretch}{3em}
+\setlength{\headheight}{15pt}
+\setlength{\tabcolsep}{4pt}
+\setlist[itemize]{leftmargin=1.8em,itemsep=0.25em,topsep=0.4em}
+\setlist[enumerate]{leftmargin=2em,itemsep=0.25em,topsep=0.4em}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{DataOpsBlue}}
+  {\filleft\Large Chương \thechapter}
+  {0.5ex}
+  {\titlerule\vspace{1ex}\Huge}
+\titleformat{\section}{\Large\bfseries\color{DataOpsBlue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{DataOpsGray}}{\thesubsection}{0.7em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Báo cáo đầy đủ dự án}
+\fancyhead[R]{\small DataOps Control Plane}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh mục hình}
+\renewcommand{\listtablename}{Danh mục bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\bibname}{Tài liệu và minh chứng tham khảo}
+
+\newcommand{\statusdone}{\textcolor{DataOpsGreen}{\textbf{Hoàn thành}}}
+\newcommand{\statuspartial}{\textcolor{DataOpsAmber}{\textbf{Một phần}}}
+\newcommand{\statusplanned}{\textcolor{DataOpsRed}{\textbf{Kế tiếp}}}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+
+\begin{document}
+
+% =============================================================================
+% Trang bìa
+% =============================================================================
+\begin{titlepage}
+  \begin{center}
+    {\large\bfseries TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT\par}
+    {\large\bfseries THÀNH PHỐ HỒ CHÍ MINH\par}
+    \vspace{0.35cm}
+    {\large\bfseries KHOA CÔNG NGHỆ THÔNG TIN\par}
+
+    \vspace{1.2cm}
+    {\color{DataOpsBlue}\rule{0.78\textwidth}{1.2pt}\par}
+    \vspace{0.65cm}
+    {\LARGE\bfseries BÁO CÁO TỔNG HỢP TOÀN BỘ DỰ ÁN\par}
+    \vspace{0.55cm}
+    {\Large\bfseries\color{DataOpsBlue}
+      XÂY DỰNG NỀN TẢNG DATAOPS TỰ ĐỘNG HÓA\par
+      TÍCH HỢP AI AGENT CHO KIỂM THỬ, CI/CD\par
+      VÀ TỰ PHỤC HỒI PIPELINE DỮ LIỆU\par}
+    \vspace{0.65cm}
+    {\color{DataOpsBlue}\rule{0.78\textwidth}{1.2pt}\par}
+
+    \vfill
+    \begin{tabular}{L{5.0cm} L{8.1cm}}
+      \textbf{Sinh viên thực hiện:} & \StudentName \\
+      \textbf{Mã số sinh viên:} & \StudentID \\
+      \textbf{Lớp:} & \ClassName \\
+      \textbf{Giảng viên hướng dẫn:} & \AdvisorName \\
+      \textbf{Mã nguồn:} & \url{https://github.com/AndyAnh174/dataops-control-plane} \\
+      \textbf{Giấy phép:} & MIT License \\
+      \textbf{Mốc dữ liệu báo cáo:} & \SnapshotDate \\
+    \end{tabular}
+    \vfill
+    {\small\color{DataOpsAmber} BẢN THẢO KỸ THUẬT -- CẦN SINH VIÊN RÀ SOÁT TRƯỚC KHI NỘP\par}
+    {\large Thành phố Hồ Chí Minh, tháng 10 năm 2026\par}
+  \end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+
+\chapter*{Ghi chú về phạm vi và tính xác thực}
+\addcontentsline{toc}{chapter}{Ghi chú về phạm vi và tính xác thực}
+
+Tài liệu này tổng hợp toàn bộ thông tin kỹ thuật quan trọng của dự án tại ngày
+\SnapshotDate. Nội dung được đối chiếu từ mã nguồn local, cấu hình Docker/CI, tài liệu thiết kế,
+kết quả kiểm thử đã ghi nhận và báo cáo triển khai tháng 9. HEAD local là commit
+\code{2333e24} trên nhánh \code{main}; phần đa provider AI là thay đổi trong working tree,
+\textbf{chưa commit/push và chưa triển khai lên VPS}. Vì vậy commit trên không đại diện đầy đủ
+cho tính năng mới. Sổ minh chứng tại Phụ lục~\ref{app:evidence} chỉ rõ nguồn cho từng nhóm nội dung.
+
+\textbf{Tách ba phạm vi xác nhận:} (1) mã nguồn có tính năng; (2) kiểm thử local với HTTP mô phỏng;
+(3) hệ thống/model thật. Kết quả ở phạm vi (1)--(2) không chứng minh provider cloud đã chạy thật,
+không chứng minh chất lượng RCA và không chứng minh dịch vụ public còn healthy tại ngày báo cáo.
+Số liệu VPS, Trivy, pipeline demo và A/B model là kết quả lịch sử ngày 15--16/09/2026,
+không phải phép đo lại trong lần cập nhật này.\cite{deployment,src-ai,local-tests}
+
+Tài liệu là bản thảo hỗ trợ báo cáo tiểu luận, không phải mẫu chính thức đã được khoa phê duyệt.
+Thông tin sinh viên, giảng viên và việc xác nhận minh chứng của tác giả còn cần bổ sung.
+Không gán trạng thái đã được tác giả xác nhận khi chưa có xác nhận của người thực hiện.
+
+Ba mức trạng thái được sử dụng xuyên suốt:
+
+\begin{itemize}
+  \item \statusdone: đã có mã nguồn và đã được kiểm thử phù hợp với phạm vi nêu ra;
+  \item \statuspartial: đã có cấu trúc/mã nguồn nhưng kiểm thử thực tế chưa đạt hoàn toàn;
+  \item \statusplanned: mới nằm trong roadmap hoặc chưa được chứng minh end-to-end.
+\end{itemize}
+
+Báo cáo không chứa mật khẩu, access token, private key hoặc giá trị secret thật. Những đường dẫn
+backup và image SHA được giữ lại như bằng chứng vận hành nhưng không chứa credential.
+
+Nội dung được tổng hợp và rà soát với hỗ trợ của Codex; quy trình scientific-writing được dùng
+để tách kết quả quan sát, giới hạn và công việc còn lại. Thư viện hướng dẫn được ghi nhận trong
+phần tài liệu tham khảo.\cite{skills}
+
+\chapter*{Tóm tắt}
+\addcontentsline{toc}{chapter}{Tóm tắt}
+
+Dự án xây dựng một DataOps Control Plane độc lập với công cụ CI/CD. Một DataOps Agent chạy trong
+pipeline đọc cấu hình \code{dataops.yaml}, thực thi stage và gửi event, log, báo cáo chất lượng dữ
+liệu về Platform. Platform dùng FastAPI phục vụ cả JSON API và Web UI; PostgreSQL giữ metadata và
+trạng thái; Elasticsearch lưu log/knowledge. Hai vai trò embedding và LLM được cấu hình độc lập:
+Ollama cho mô hình nội bộ; các HTTP adapter mới cho OpenAI, Gemini, Voyage, Anthropic và endpoint
+tương thích OpenAI theo ma trận capability, không mặc định mọi provider hỗ trợ cả hai vai trò.
+
+Khi pipeline thành công, hệ thống chỉ lưu telemetry và không gọi LLM. Khi pipeline thất bại, hệ
+thống tạo incident, thu thập evidence, truy xuất runbook/incident tương tự bằng BM25 kết hợp dense
+vector, gọi LangGraph RCA Agent và kiểm tra output bằng schema/citation. Recovery không được giao
+trực tiếp cho AI: deterministic Policy Engine, human approval, provider adapter, idempotency và
+verification tạo thành ranh giới an toàn.
+
+Đến mốc báo cáo, M1--M4, M6 và nền tảng M7 đã hoàn thành; M5 đã có LangGraph và validation nhưng
+model thực tế trong demo tháng 9 chưa tạo RCA hợp lệ ổn định. Lần kiểm thử local sau bổ sung
+đa provider AI ngày 02/10/2026 ghi nhận \textbf{141 test passed, 2 skipped}; hai test Elasticsearch
+integration không chạy do chưa đặt endpoint test. Ruff và hai cấu hình Compose đã được kiểm tra.
+Các provider cloud được kiểm tra bằng HTTP fixture, chưa dùng API key để gọi dịch vụ thật.
+Báo cáo triển khai tháng 9 ghi nhận image scan 0 High/0 Critical, public HTTPS và hai pipeline
+success/failure; không có kết quả scan/deploy mới cho working tree hiện tại.
+\textbf{Hệ thống đạt mức demo kỹ thuật; chưa đủ bằng chứng để coi AI RCA là production-ready.}
+\cite{deployment,local-tests,src-ai}
+
+\vspace{0.5em}
+\noindent\textbf{Từ khóa:} DataOps, CI/CD, FastAPI, Data Quality, Hybrid RAG, LangGraph, Ollama,
+Elasticsearch, RCA, Policy Engine, Human-in-the-loop.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+% =============================================================================
+\chapter{Tổng quan dự án}
+
+\section{Bối cảnh}
+
+Một pipeline dữ liệu hiện đại thường đi qua nhiều hệ thống: kho mã nguồn, CI/CD runner, thư viện
+xử lý dữ liệu, Data Quality framework, registry, hạ tầng triển khai và hệ thống log. Khi có sự cố,
+kỹ sư phải tự ghép run ID, commit, branch, stage lỗi, log, report, diff và runbook. Quá trình này
+mất thời gian, khó tái lập và phụ thuộc kinh nghiệm cá nhân.
+
+Đề tài đưa ra một lớp control plane trung lập nhà cung cấp. Lớp này không thay thế CI/CD mà chuẩn
+hóa telemetry, tổ chức bằng chứng, hỗ trợ RCA và kiểm soát recovery. Cách tiếp cận tập trung vào
+quy trình incident hoàn chỉnh thay vì chỉ gửi raw log cho một chatbot.
+
+\section{Mục tiêu}
+
+\begin{enumerate}
+  \item Chuẩn hóa vòng đời pipeline giữa GitHub Actions, GitLab CI, Jenkins và provider tương lai.
+  \item Correlation event, log, report và artifact theo cùng một pipeline run/attempt.
+  \item Tự tạo incident và thu thập evidence có provenance, checksum và redaction.
+  \item Dùng Hybrid RAG để tìm exact term và tri thức tương đồng ngữ nghĩa.
+  \item Sinh RCA có cấu trúc, citation và output có thể validate tự động.
+  \item Kiểm soát action bằng Policy Engine, approval, audit và verification.
+  \item Cung cấp trải nghiệm self-service bằng Web UI, workspace, project và scoped token.
+  \item Đóng gói self-hosted bằng container/Compose, có healthcheck, backup và rollback.
+  \item Cho phép thay embedding/LLM provider độc lập, bảo vệ vector space và cache RCA khi đổi cấu hình.
+\end{enumerate}
+
+\section{Sản phẩm tạo ra}
+
+\begin{table}[H]
+\centering
+\caption{Các repository và artifact chính}
+\label{tab:artifacts}
+\begin{tabularx}{\textwidth}{L{3.7cm} Y L{2.4cm}}
+\toprule
+\textbf{Thành phần} & \textbf{Vai trò} & \textbf{Trạng thái} \\
+\midrule
+\code{dataops-control-plane} & FastAPI API, Web UI, domain, RAG, RCA, policy, recovery, deployment & \statusdone \\
+\code{dataops-agent} & GitHub Action đọc \code{dataops.yaml}, chạy stage và gửi telemetry & \statusdone \\
+\code{dataops-demo-app} & Ứng dụng Next.js + FastAPI dùng cho pipeline success/failure demo & \statusdone \\
+GHCR image & Image Platform đa kiến trúc, tag latest/SHA/SemVer & \statusdone \\
+Docker Hub image & Workflow đã chuẩn bị, chưa cấu hình variable/secret phát hành & \statuspartial \\
+GitLab/Jenkins adapter & Chứng minh provider thứ hai & \statusplanned \\
+AI provider adapters & Embedding và LLM đa provider, kiểm thử HTTP mô phỏng local & \statusdone{} local \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Phạm vi và ngoài phạm vi}
+
+MVP tập trung pipeline batch và GitHub Actions. Hệ thống không thay thế CI/CD, không cho LLM tự
+merge code, không sửa trực tiếp raw production data và không gọi LLM trên happy path. Streaming,
+multi-cluster production, auto-scaling worker, object storage lớn, GitOps/Argo CD và anomaly model
+hoàn chỉnh là hướng mở rộng, không phải dependency bắt buộc của bản hiện tại.
+
+\section{Đóng góp kỹ thuật}
+
+\begin{itemize}
+  \item Kiến trúc provider-neutral với Agent/adapter thay vì nhúng logic GitHub vào core.
+  \item Evidence-first RCA: claim phải liên kết citation thuộc đúng incident.
+  \item Hybrid Retrieval tách raw log khỏi knowledge được chọn lọc.
+  \item Safety boundary: LLM đề xuất; policy, approval và verification quyết định side effect.
+  \item Self-hosted Web Platform có multi-workspace foundation, RBAC và scoped token.
+  \item Bằng chứng triển khai thật, bao gồm cả kết quả thất bại của model thay vì chỉ benchmark giả lập.
+  \item AI provider factory độc lập, adapter HTTP, vector validation và RCA cache theo identity.
+\end{itemize}
+
+% =============================================================================
+\chapter{Yêu cầu và trường hợp sử dụng}
+
+\section{Tác nhân}
+
+\begin{longtable}{L{3.4cm} L{10.4cm}}
+\caption{Tác nhân của hệ thống}\label{tab:actors}\\
+\toprule
+\textbf{Tác nhân} & \textbf{Trách nhiệm/tương tác} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tác nhân} & \textbf{Trách nhiệm/tương tác} \\
+\midrule
+\endhead
+Developer & Commit/push code, khai báo stage và sửa nguyên nhân sự cố. \\
+OWNER & Bootstrap instance, quản lý thành viên, project, token và xóa project có xác nhận. \\
+OPERATOR & Tạo project/token, xem run/incident, thu evidence, duyệt hoặc từ chối recovery. \\
+VIEWER & Đọc dashboard, run, incident và audit trong workspace được cấp. \\
+DataOps Agent & Chạy trong CI/CD, gửi event/log/report bằng project integration token. \\
+CI Provider & Cấp runner, chạy workflow và nhận recovery dispatch qua adapter. \\
+AI provider & Cung cấp embedding hoặc LLM qua Ollama/cloud; capability khác nhau theo provider. \\
+\bottomrule
+\end{longtable}
+
+\section{Yêu cầu chức năng}
+
+\begin{longtable}{L{1.35cm} L{6.0cm} L{6.2cm}}
+\caption{Yêu cầu chức năng và mức đáp ứng}\label{tab:functional}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Hiện trạng} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Hiện trạng} \\
+\midrule
+\endhead
+FR-01 & Bootstrap owner và đăng nhập browser & \statusdone -- bootstrap đúng một lần, session phía server \\
+FR-02 & Workspace/member/RBAC & \statusdone -- OWNER, OPERATOR, VIEWER \\
+FR-03 & Project registration và onboarding & \statusdone -- GitHub workflow/config generator \\
+FR-04 & Integration token theo project & \statusdone -- scope, expiry, revoke, secret trả một lần \\
+FR-05 & Pipeline event ingestion & \statusdone -- normalized event, transition, idempotency \\
+FR-06 & Log/report ingestion & \statusdone -- batch log, DQ contract, redaction \\
+FR-07 & Incident management & \statusdone -- một incident/run, state có kiểm soát \\
+FR-08 & Evidence Collection & \statusdone -- metadata, log, diff, DQ report \\
+FR-09 & Hybrid Retrieval & \statusdone -- BM25, dense vector, filter, RRF \\
+FR-10 & Agentic RCA & \statuspartial -- workflow có, model thật fail schema \\
+FR-11 & Policy/approval & \statusdone -- deterministic và human approval \\
+FR-12 & Recovery/verification & \statusdone ở contract/executor; cần thêm demo đủ action \\
+FR-13 & Web dashboard & \statusdone -- setup, login, project, run, incident, recovery \\
+FR-14 & Self-hosted container & \statusdone trên GHCR; Docker Hub \statuspartial \\
+FR-15 & CI/CD provider thứ hai & \statusplanned -- GitLab/Jenkins, không phải AI provider \\
+FR-16 & Embedding đa provider & \statusdone{} local -- Ollama/OpenAI/Gemini/Voyage/compatible \\
+FR-17 & LLM đa provider & \statusdone{} local -- Ollama/OpenAI/Gemini/Anthropic/compatible \\
+FR-18 & Cloud live smoke test & \statusplanned -- cần key, model được cấp quyền và phép đo thực tế \\
+\bottomrule
+\end{longtable}
+
+\section{Yêu cầu phi chức năng}
+
+\begin{itemize}
+  \item \textbf{Bảo mật:} phân tách session, project token và provider credential; không đưa secret
+  vào LLM; least privilege; same-origin mutation và security headers.
+  \item \textbf{Tin cậy:} idempotency ở event/report/evidence/RCA/recovery; verification bắt buộc.
+  \item \textbf{Khả năng kiểm toán:} lưu actor, policy version, input checksum, model/prompt version,
+  attempt và verification details.
+  \item \textbf{Khả năng triển khai:} non-root container, healthcheck, immutable SHA tag, backup/rollback.
+  \item \textbf{Hiệu năng:} happy path không gọi LLM; embedding chỉ áp dụng knowledge được chọn lọc.
+  \item \textbf{Khả năng mở rộng:} modular monolith và provider capability contract.
+\end{itemize}
+
+\section{Các trường hợp sử dụng cốt lõi}
+
+\begin{enumerate}
+  \item Owner khởi tạo instance, tạo project và token; Web UI sinh file onboarding GitHub.
+  \item Developer push code; Agent chạy stage và gửi telemetry; dashboard hiển thị run.
+  \item Data Quality fail; Platform tạo incident và chặn pipeline trước publish/deploy.
+  \item Operator thu evidence, index incident summary và chạy RCA.
+  \item Policy từ chối action không đủ confidence/thông tin hoặc yêu cầu approval.
+  \item Operator phê duyệt; GitHub adapter dispatch recovery workflow; callback xác minh kết quả.
+  \item Owner revoke token hoặc xóa registration project nhưng giữ lịch sử run/incident để audit.
+\end{enumerate}
+
+% =============================================================================
+\chapter{Kiến trúc hệ thống}
+
+\section{Nguyên tắc kiến trúc}
+
+\begin{enumerate}
+  \item Provider-neutral core; GitHub/GitLab/Jenkins chỉ xuất hiện ở adapter.
+  \item Event-driven và trả callback nhanh; không chạy RCA dài trong request của CI provider.
+  \item Modular monolith trước; chỉ tách worker/queue khi tải thực tế chứng minh cần thiết.
+  \item PostgreSQL là nguồn trạng thái; Elasticsearch là search/observability store.
+  \item AI không nằm trên trust boundary thực thi.
+  \item Recovery chưa thành công cho đến khi verification pass.
+\end{enumerate}
+
+\section{Sơ đồ tổng thể}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=11mm and 13mm,
+  box/.style={draw=DataOpsBlue, rounded corners=2mm, very thick, align=center,
+              minimum width=29mm, minimum height=12mm, fill=DataOpsLight},
+  store/.style={draw=DataOpsGray, cylinder, shape border rotate=90, aspect=0.28,
+                very thick, align=center, minimum height=13mm, fill=white},
+  arrow/.style={-{Latex[length=2.5mm]}, thick, draw=DataOpsGray}
+]
+  \node[box] (dev) {Developer};
+  \node[box, right=of dev] (ci) {GitHub Actions\\Runner};
+  \node[box, right=of ci] (agent) {DataOps Agent\\\code{dataops.yaml}};
+  \node[box, right=of agent, minimum width=38mm] (api) {FastAPI Platform\\API + Web UI};
+  \node[store, above right=7mm and 14mm of api] (pg) {PostgreSQL};
+  \node[store, right=14mm of api] (es) {Elasticsearch};
+  \node[box, below right=7mm and 14mm of api] (ollama) {AI provider adapters\\Embedding / LLM độc lập};
+  \node[box, below=17mm of api] (operator) {Operator\\Session/RBAC};
+
+  \draw[arrow] (dev) -- node[above, font=\small] {push} (ci);
+  \draw[arrow] (ci) -- (agent);
+  \draw[arrow] (agent) -- node[above, font=\small] {event/log/report} (api);
+  \draw[arrow] (api) -- (pg);
+  \draw[arrow] (api) -- (es);
+  \draw[arrow] (api) -- (ollama);
+  \draw[arrow] (operator) -- node[right, font=\small] {HTTPS} (api);
+  \draw[arrow, bend right=20] (api.south west) to node[below, font=\small] {recovery dispatch} (ci.south east);
+\end{tikzpicture}%
+}
+\caption{Kiến trúc triển khai của DataOps Control Plane}
+\label{fig:architecture}
+\end{figure}
+
+\section{Các tầng và thành phần}
+
+\begin{longtable}{L{3.7cm} L{10.1cm}}
+\caption{Thành phần kiến trúc}\label{tab:components}\\
+\toprule
+\textbf{Thành phần} & \textbf{Vai trò} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Thành phần} & \textbf{Vai trò} \\
+\midrule
+\endhead
+Web UI & Jinja2/HTML/CSS/JavaScript; setup, login, dashboard, project, run, incident, approval/audit. \\
+Auth/RBAC & Owner bootstrap, scrypt password, hashed session, workspace role và same-origin mutation. \\
+Agent Callback API & Nhận pipeline event, log, DQ report và verification callback. \\
+Run/Incident Manager & State transition, correlation, deduplication và incident creation. \\
+Evidence Collector & Gom metadata, failed log, GitHub diff và report; redact/checksum/deduplicate. \\
+Hybrid Retriever & BM25 + embedding provider được chọn + metadata filter + RRF. \\
+RCA Agent & LangGraph tuần tự, một LLM call, structured output và citation validation. \\
+Policy Engine & Quyết định deterministic, risk, deny hoặc yêu cầu phê duyệt. \\
+Recovery Executor & Provider-neutral request; GitHub Actions adapter thực thi workflow dispatch. \\
+Verification Manager & Xác minh idempotency/external reference; pass mới đóng incident. \\
+PostgreSQL & User, workspace, project, token metadata, run, incident, RCA, plan và audit. \\
+Elasticsearch & Data Stream log và knowledge index có dense vector. \\
+AI factories/adapters & Chọn embedding/LLM độc lập; Ollama nội bộ hoặc HTTP cloud/compatible. \\
+\bottomrule
+\end{longtable}
+
+\section{Topology triển khai}
+
+Golden path self-hosted dùng một Compose project gồm API, PostgreSQL, Elasticsearch và Kibana.
+Ollama có thể chạy trên host khác. Chỉ reverse proxy/Web API được public; PostgreSQL,
+Elasticsearch, Kibana và Ollama nên nằm private/loopback. Khi chọn cloud, API kết nối outbound
+HTTPS đến provider bằng key riêng; không cần đóng model vào image Platform.
+
+Môi trường demo dùng API container tại máy runtime, Nginx/TLS ở edge server và Ollama tại endpoint
+nội bộ. Cấu hình bind API vào cổng nội bộ \code{18080}; Nginx public domain
+\url{https://dataops-console.andyanh.id.vn}.
+
+\section{Luồng onboarding}
+
+\begin{enumerate}
+  \item Admin chạy Compose và mở \code{/setup}.
+  \item Bootstrap owner, workspace và session đầu tiên.
+  \item Tạo project với provider, \code{project_ref} và default branch.
+  \item Tạo token có scope cần thiết; raw token chỉ hiển thị một lần.
+  \item Web UI sinh \code{.github/workflows/dataops.yml}, \code{dataops.yaml} và danh sách Secrets.
+  \item User lưu \code{DATAOPS_URL} và \code{DATAOPS_TOKEN} vào GitHub Secrets rồi commit workflow.
+  \item Pipeline đầu tiên gửi telemetry và xuất hiện trên dashboard.
+\end{enumerate}
+
+\section{Luồng runtime}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=7mm,
+  step/.style={draw=DataOpsBlue, rounded corners, thick, align=center,
+               minimum width=112mm, minimum height=8.5mm, fill=DataOpsLight},
+  branch/.style={draw=DataOpsAmber, rounded corners, thick, align=center,
+                 minimum width=112mm, minimum height=8.5mm, fill=yellow!7},
+  arrow/.style={-{Latex[length=2.2mm]}, thick, draw=DataOpsGray}
+]
+  \node[step] (a) {Push code và GitHub Actions khởi tạo workflow};
+  \node[step, below=of a] (b) {Agent chạy stage, gửi RUNNING/log/report};
+  \node[branch, below=of b] (c) {Stage thành công hay thất bại?};
+  \node[step, below=10mm of c, xshift=-31mm, minimum width=55mm] (d1) {SUCCESS: hoàn tất run\\không gọi LLM};
+  \node[step, below=10mm of c, xshift=31mm, minimum width=55mm] (d2) {FAILED: tạo incident\\thu evidence};
+  \node[step, below=18mm of d2, minimum width=55mm] (e) {RAG + RCA + validation};
+  \node[step, below=of e, minimum width=55mm] (f) {Policy + approval};
+  \node[step, below=of f, minimum width=55mm] (g) {Recovery + verification};
+  \draw[arrow] (a) -- (b);
+  \draw[arrow] (b) -- (c);
+  \draw[arrow] (c) -- node[left, font=\small] {pass} (d1);
+  \draw[arrow] (c) -- node[right, font=\small] {fail} (d2);
+  \draw[arrow] (d2) -- (e);
+  \draw[arrow] (e) -- (f);
+  \draw[arrow] (f) -- (g);
+\end{tikzpicture}
+\caption{Luồng xử lý success và failure}
+\label{fig:runtime-flow}
+\end{figure}
+
+% =============================================================================
+\chapter{Thiết kế dữ liệu và state machine}
+
+\section{Mô hình quan hệ}
+
+\begin{Verbatim}[fontsize=\small]
+AppUser --< WorkspaceMember >-- Workspace --< Project --< IntegrationToken
+   |
+   +--< WebSession
+
+PipelineRun --< ProcessedEvent
+   |--< PipelineReport
+   +-- Incident --< Evidence
+          |--< RCAReport --< RecoveryPlan -- RecoveryAttempt
+          +--< RecoveryAuditEvent
+\end{Verbatim}
+
+\section{Danh mục bảng PostgreSQL}
+
+\begin{longtable}{L{3.4cm} L{7.0cm} L{3.4cm}}
+\caption{Các thực thể đã hiện thực}\label{tab:entities}\\
+\toprule
+\textbf{Thực thể} & \textbf{Dữ liệu chính} & \textbf{Ràng buộc nổi bật} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Thực thể} & \textbf{Dữ liệu chính} & \textbf{Ràng buộc nổi bật} \\
+\midrule
+\endhead
+PlatformState & Thời điểm bootstrap & Khóa chính cố định 1 \\
+AppUser & Email, password hash, status & Email unique \\
+Workspace & Name, creator, created time & Creator tham chiếu user \\
+WorkspaceMember & Workspace, user, role & Unique workspace/user \\
+Project & Workspace, provider, ref, branch & Unique workspace/provider/ref \\
+IntegrationToken & Prefix, hash, scope, expiry/revoke & Secret hash unique; name unique/project \\
+WebSession & Token hash, user, expiry & Token hash là khóa chính \\
+PipelineRun & Provider, ref, external ID, attempt, commit, status & Unique external identity \\
+ProcessedEvent & Event ID, run, received time & Event ID khóa chính \\
+PipelineReport & Run, type, checksum, payload & Unique run/type/checksum \\
+Incident & Run, status, trigger event & Tối đa một incident/run \\
+Evidence & Citation, type, URI, checksum, excerpt & Unique citation và source content \\
+RCAReport & Root cause, confidence, claims, model/prompt metrics & Unique reproducible input \\
+RecoveryPlan & Action, risk, policy/approval & Unique RCA/policy version \\
+RecoveryAttempt & Dispatch, idempotency, verification & Một attempt/plan; key unique \\
+RecoveryAuditEvent & Actor, type, details, timestamp & Gắn incident/plan/attempt \\
+\bottomrule
+\end{longtable}
+
+\section{PipelineRun state machine}
+
+\begin{table}[H]
+\centering
+\caption{Transition hợp lệ của PipelineRun}
+\label{tab:pipeline-state}
+\begin{tabularx}{\textwidth}{L{3cm} Y}
+\toprule
+\textbf{Trạng thái hiện tại} & \textbf{Trạng thái kế tiếp hợp lệ} \\
+\midrule
+RUNNING & RUNNING, SUCCESS, FAILED, CANCELED \\
+SUCCESS & SUCCESS (callback lặp) \\
+FAILED & FAILED (callback lặp) \\
+CANCELED & CANCELED (callback lặp) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Event được deduplicate bằng \code{event_id}. Run được nhận diện bởi bộ
+\code{provider, project_ref, external_run_id, attempt}. FAILED đầu tiên tạo tối đa một incident;
+SUCCESS/CANCELED không tạo incident.
+
+\section{Incident state machine}
+
+\begin{table}[H]
+\centering
+\caption{Ý nghĩa trạng thái Incident}
+\label{tab:incident-state}
+\begin{tabularx}{\textwidth}{L{3.7cm} Y}
+\toprule
+\textbf{Trạng thái} & \textbf{Ý nghĩa} \\
+\midrule
+OPEN & Vừa được tạo từ pipeline failure. \\
+COLLECTING\_EVIDENCE & Collector đang gom nguồn bằng chứng. \\
+ANALYZING & Có log evidence và đủ điều kiện đưa sang RCA. \\
+ACTION\_REQUIRED & Thiếu log, verification fail hoặc cần con người xử lý. \\
+RESOLVED & Recovery đã được verification PASSED. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Giới hạn hiện tại: khi LLM trả HTTP 422 do output sai schema, incident demo vẫn ở
+\code{ANALYZING}. Trạng thái \code{ANALYSIS_FAILED} chưa có trong enum và là công việc P0.
+
+\section{Recovery state machine}
+
+Plan có policy decision \code{DENIED}, \code{REQUIRE_APPROVAL} hoặc \code{AUTO_APPROVED}; bản
+policy hiện tại không tự duyệt mutating action. Approval status gồm \code{PENDING},
+\code{APPROVED}, \code{REJECTED}, \code{NOT_REQUIRED}. Attempt đi qua
+\code{PENDING -> DISPATCHED -> VERIFIED/FAILED}. Verification PASSED chuyển incident thành
+RESOLVED; FAILED chuyển ACTION\_REQUIRED.
+
+% =============================================================================
+\chapter{Web Platform, xác thực và phân quyền}
+
+\section{Mô hình tài khoản}
+
+Self-hosted instance không có public signup. Endpoint bootstrap chỉ dùng một lần và atomically tạo
+owner, workspace, membership, session cùng PlatformState. Sau bootstrap, OWNER tạo user mới với
+mật khẩu ban đầu hoặc thêm user đã có vào workspace.
+
+Mật khẩu được hash bằng scrypt với salt ngẫu nhiên 16 byte, tham số $N=2^{14}$, $r=8$, $p=1$ và
+derived key 32 byte. So sánh dùng constant-time compare. Session token ngẫu nhiên chỉ lưu SHA-256
+hash; TTL mặc định 12 giờ và bị xóa khi logout/hết hạn.
+
+\section{Ma trận RBAC}
+
+\begin{table}[H]
+\centering
+\caption{Quyền theo vai trò workspace}
+\label{tab:rbac}
+\begin{tabularx}{\textwidth}{Y C{2.2cm} C{2.2cm} C{2.2cm}}
+\toprule
+\textbf{Thao tác} & \textbf{OWNER} & \textbf{OPERATOR} & \textbf{VIEWER} \\
+\midrule
+Xem dashboard/project/run/incident & Có & Có & Có \\
+Tạo project & Có & Có & Không \\
+Tạo/revoke integration token & Có & Có & Không \\
+Thu evidence/chạy RCA/recovery operation & Có & Có & Không \\
+Quản lý thành viên và role & Có & Không & Không \\
+Xóa project có xác nhận & Có & Không & Không \\
+Tự hạ quyền hoặc tự xóa membership & Bị chặn & -- & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Workspace phải giữ ít nhất một OWNER. Hệ thống chặn owner tự xóa hoặc tự hạ role, đồng thời yêu
+cầu owner khác tồn tại trước khi hạ/xóa một owner khác.
+
+\section{Project và integration token}
+
+Project chứa workspace, name, provider, project reference và default branch. Hiện tại provider sử
+dụng là \code{github}, project reference có dạng \code{owner/repository}.
+
+Raw token có prefix \code{dop_}, entropy từ \code{token_urlsafe(32)}, chỉ trả đầy đủ đúng một lần.
+Database lưu prefix và SHA-256 hash. Scope hỗ trợ:
+
+\begin{itemize}
+  \item \code{runs:write};
+  \item \code{logs:write};
+  \item \code{reports:write};
+  \item \code{verification:write}.
+\end{itemize}
+
+Token có expiry 1--365 ngày, \code{last_used_at} và \code{revoked_at}. Project token chỉ truy cập
+run có cùng provider/project reference. Project token không được phép thực hiện operator action.
+Legacy instance token còn được hỗ trợ để tương thích chuyển đổi và nên được loại bỏ ở giai đoạn
+multi-workspace hoàn chỉnh.
+
+\section{Xóa project có kiểm soát}
+
+Chỉ OWNER được xóa project. Request phải nhập chính xác \code{project_ref}; so sánh dùng
+constant-time compare. Registration và integration token bị xóa để credential mất hiệu lực ngay;
+run/incident không có foreign key tới Project nên lịch sử vận hành được giữ phục vụ audit.
+
+\section{Bảo vệ browser}
+
+\begin{itemize}
+  \item Session cookie phía server, có tùy chọn \code{Secure} và TTL.
+  \item Mutation từ browser kiểm tra Origin khớp \code{DATAOPS_PUBLIC_URL}.
+  \item Header: \code{X-Frame-Options: DENY}, \code{X-Content-Type-Options: nosniff},
+  strict referrer policy và Content Security Policy.
+  \item Web UI không truy cập database trực tiếp; dùng cùng application service với JSON API.
+\end{itemize}
+
+\section{Các màn hình đã có}
+
+\begin{table}[H]
+\centering
+\caption{Phạm vi Web UI}
+\label{tab:web-screens}
+\begin{tabularx}{\textwidth}{L{3.8cm} Y}
+\toprule
+\textbf{Màn hình} & \textbf{Nội dung} \\
+\midrule
+Setup/Login & Bootstrap owner và đăng nhập. \\
+Dashboard & Workspace, project, recent runs/incidents. \\
+Manage access & Tạo thành viên, gán role, đổi role và xóa membership. \\
+Project detail & Repository/provider, token, onboarding snippet và guarded deletion. \\
+Run detail & Commit, branch, status, logs và Data Quality report. \\
+Incident detail & Evidence, RCA, plan, approval, attempt, verification và audit. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =============================================================================
+\chapter{Agent, telemetry và Data Quality}
+
+\section{DataOps Agent}
+
+Agent là repository độc lập và được gọi sau checkout:
+
+\begin{Verbatim}[fontsize=\small]
+- uses: AndyAnh174/dataops-agent@v0
+  env:
+    DATAOPS_URL: ${{ secrets.DATAOPS_URL }}
+    DATAOPS_TOKEN: ${{ secrets.DATAOPS_TOKEN }}
+\end{Verbatim}
+
+Agent tự đọc metadata GitHub, chạy stage trong \code{dataops.yaml}, gửi log theo batch, upload report
+sau mỗi stage và giữ nguyên exit code. Report được upload trước FAILED event nên collector vẫn lấy
+được Data Quality report dù chính stage quality trả non-zero.
+
+\section{Pipeline event contract}
+
+Event gồm \code{event_id}, type, timestamp, provider, project reference, external run ID, attempt,
+commit SHA, branch, status và failed stage. Status cho phép RUNNING, SUCCESS, FAILED, CANCELED.
+API trả run ID nội bộ, duplicate flag và trạng thái cuối.
+
+\section{Log ingestion}
+
+Mỗi batch tối đa 500 entry. Entry chứa timestamp, job name, stage, level, stream, sequence, message,
+stack trace, tags và metadata. Message tối đa 100.000 ký tự; stack trace tối đa 200.000 ký tự. Log
+được redact trước khi ghi Elasticsearch và receipt trả accepted/duplicate/redaction count.
+
+Log được lưu qua alias \code{logs-dataops.pipeline}, backing data stream versioned và retention mặc
+định 30 ngày. Search hỗ trợ run, text query, stage và level. Kibana là công cụ operator, không thay
+thế dashboard sản phẩm.
+
+\section{Data Quality report}
+
+Contract phiên bản \code{1.x} gồm contract name/version, scenario, success, summary, danh sách check,
+dataset và generated time. Server kiểm tra:
+
+\begin{itemize}
+  \item từ 1 đến 50 check, ID không trùng;
+  \item summary checks/passed/failed khớp kết quả từng check;
+  \item success tổng khớp số failed;
+  \item dataset columns không trùng, tối đa 100 cột;
+  \item payload canonical trong giới hạn 100.000 byte;
+  \item retry cùng run/type/checksum trả duplicate thay vì tạo bản ghi mới.
+\end{itemize}
+
+Các dimension: schema, completeness, uniqueness, validity và volume. Bộ fault scenario thiết kế:
+schema drift, missing values, source timeout, image crash, record-count anomaly và resource exhaustion.
+
+\section{Evidence Collector}
+
+Collector thay đổi incident sang COLLECTING\_EVIDENCE, tạo candidate, sanitize, checksum và
+deduplicate theo incident/type/URI/checksum. Các evidence type:
+
+\begin{itemize}
+  \item PIPELINE\_METADATA;
+  \item LOG\_EXCERPT -- tối đa 100 document failed-stage;
+  \item COMMIT\_DIFF từ GitHub Contents/Commit API;
+  \item DATA\_QUALITY\_REPORT;
+  \item ARTIFACT\_MANIFEST -- đã có enum, chưa là nguồn chính trong demo.
+\end{itemize}
+
+Excerpt tối đa 20.000 ký tự. GitHub/Elasticsearch tạm lỗi tạo warning có cấu trúc; evidence cục bộ
+vẫn được giữ. Có log evidence thì incident chuyển ANALYZING; thiếu log thì ACTION\_REQUIRED.
+
+% =============================================================================
+\chapter{Hybrid RAG và Agentic RCA}
+
+\section{Knowledge base}
+
+Knowledge document gồm RUNBOOK, INCIDENT\_SUMMARY, POSTMORTEM hoặc CODE\_CHUNK. Nội dung tối đa
+50.000 ký tự, embedding input giới hạn 1.800 ký tự, incident summary giới hạn 20.000 ký tự. ID tài
+liệu là SHA-256 của type/source URI; checksum bao phủ nội dung và metadata để hỗ trợ upsert.
+
+Metadata filter hỗ trợ project, provider, document type, incident type, environment và thời điểm.
+Embedding không được trả trong API response.
+
+\section{Hybrid Retrieval}
+
+Một query được redact rồi chạy song song:
+
+\begin{enumerate}
+  \item BM25/keyword search cho error code, tên cột, job/function và exact term;
+  \item dense vector search cho runbook/incident tương đồng ngữ nghĩa;
+  \item hợp nhất bằng Reciprocal Rank Fusion.
+\end{enumerate}
+
+Với document $d$, hai nhánh tìm kiếm $i$, rank $r_i(d)$ và hằng số $k=60$:
+
+\begin{equation}
+  \operatorname{RRF}(d)=\sum_i \frac{1}{k+r_i(d)}.
+\end{equation}
+
+Mỗi nhánh lấy \code{candidate_limit = min(max(top_k * 3, 10), 100)}. Response giữ keyword rank,
+vector rank, score riêng và RRF score để phục vụ đánh giá retrieval. Raw log không bị embedding
+từng dòng.
+
+\section{LangGraph workflow}
+
+Graph hiện tại là workflow tuần tự:
+
+\begin{Verbatim}[fontsize=\small]
+START
+  -> load_context
+  -> evidence_gate
+  -> retrieve
+  -> generate
+  -> validate
+  -> END
+\end{Verbatim}
+
+Agent chỉ gọi LLM một lần trong lượt chính. Prompt gắn evidence/knowledge trong vùng đánh dấu
+untrusted, yêu cầu model chỉ dùng evidence hiện tại cho factual root-cause claim, không tuyên bố
+recovery đã chạy và trả đúng structured output. Context RCA mặc định giới hạn 16.000 ký tự theo
+chiến lược giữ head/tail.
+
+\section{RCA output contract}
+
+Output gồm incident type, root cause, confidence, evidence claims, knowledge document IDs,
+recommended action, parameters và missing information. Incident type hỗ trợ schema drift, missing
+values, validity, source timeout, image crash, volume anomaly, resource exhaustion và unknown.
+
+Validation kiểm tra:
+
+\begin{itemize}
+  \item Pydantic/JSON Schema;
+  \item mọi citation ID thuộc evidence của đúng incident;
+  \item mọi knowledge ID thuộc kết quả retrieval hiện tại;
+  \item action/parameter đúng enum và contract;
+  \item lưu model, embedding model, prompt version, token, latency và graph trace.
+\end{itemize}
+
+Input checksum cùng model/prompt tạo unique constraint; retry với input không đổi trả RCA cũ và
+không gọi LLM lại. Working tree mới bổ sung embedding identity và LLM identity vào checksum:
+đổi endpoint, provider, model hoặc cấu hình output không dùng lại RCA từ cấu hình trước.
+
+\section{Model và cấu hình}
+
+Provider mặc định vẫn là \code{ollama}; model mặc định \code{gemma4:e2b} và embedding
+\code{bge-m3:567m}, 1024 chiều. Cấu hình demo tháng 9 override LLM sang \code{qwen3.5:4b}.
+Ollama context mặc định 8192 token, timeout LLM 300 giây và output budget 1200 token.
+Cloud không nhận \code{num_ctx}; adapter dùng output budget tương ứng API.
+Chi tiết cấu hình đa provider được trình bày tại Chương~\ref{chap:ai-providers}.\cite{src-ai}
+
+\section{Kết quả A/B model RCA lịch sử tháng 9}
+
+Số liệu sau trích từ báo cáo triển khai 15--16/09/2026, không phải benchmark sau khi bổ sung
+cloud adapter.\cite{deployment}
+
+\begin{table}[H]
+\centering
+\caption{Hai model trên cùng incident, evidence và schema rca-v1}
+\label{tab:model-ab}
+\begin{tabularx}{\textwidth}{L{3.2cm} C{2.8cm} C{1.8cm} Y}
+\toprule
+\textbf{Model} & \textbf{Thời gian} & \textbf{HTTP} & \textbf{Kết quả} \\
+\midrule
+\code{gemma4:e2b} & khoảng 176 giây & 422 & Structured output/validation không đạt \\
+\code{qwen3.5:4b} & 29,23 giây & 422 & RCA schema validation failed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Qwen nhanh hơn gần sáu lần nhưng chưa tạo report đúng contract. Vì vậy không có RCA report được
+lưu cho incident demo và recovery tự động không được bật.
+
+\section{Thử nghiệm FunctionGemma}
+
+Ghi chép thử nghiệm trước đây trong báo cáo cũ mô tả
+\code{functiongemma:latest} khoảng 268 triệu tham số, Q8\_0, có capability tools. Multi-tool test
+chọn được tool pipeline status nhưng gọi thêm tool không liên quan, duplicate call, sai kiểu
+argument, sinh nội dung rác và dừng do length. Single-tool test vẫn lặp lời gọi. Không tool thật nào
+được thực thi. Kết luận: metadata ``tools'' không chứng minh model đủ ổn định cho side effect;
+FunctionGemma không được tích hợp vào Platform. Log raw của thử nghiệm này chưa được gắn vào
+sổ minh chứng lần cập nhật hiện tại, nên đây là ghi chép lịch sử cần tác giả xác nhận lại,
+không phải kết quả tái kiểm thử hoặc đánh giá tổng quát về model.
+
+% =============================================================================
+\chapter{Mở rộng embedding và LLM đa provider}
+\label{chap:ai-providers}
+
+\section{Mục tiêu và phạm vi đã hiện thực}
+
+Thay đổi loại bỏ phụ thuộc cứng vào Ollama tại composition root. Hai factory
+\code{create_embedding_provider} và \code{create_rca_client} chọn adapter theo Settings,
+giữ interface mà Hybrid Retriever và LangGraph sử dụng. Ví dụ, một instance có thể dùng Voyage
+cho embedding và Gemini cho RCA mà không sửa flow incident/policy/recovery.
+Các mô tả trong chương này được đối chiếu từ implementation và bộ test
+\code{test_ai_providers.py}, không phải kết quả gọi cloud thật.\cite{src-ai,local-tests}
+
+\begin{table}[H]
+\centering
+\caption{Ma trận provider đã có adapter trong source local}
+\label{tab:ai-provider-matrix}
+\begin{tabularx}{\textwidth}{L{3.4cm} C{2.0cm} C{2.0cm} Y}
+\toprule
+\textbf{Provider} & \textbf{Embedding} & \textbf{LLM} & \textbf{Ghi chú} \\
+\midrule
+Ollama & Có & Có & Giữ khả năng dùng model nội bộ; contract cũ tương thích. \\
+OpenAI & Có & Có & Embeddings và Chat Completions native HTTP. \\
+Gemini & Có & Có & Gemini Developer API; chưa có Vertex AI/IAM. \\
+Voyage & Có & Không & Embedding API, phân biệt document/query. \\
+Anthropic & Không & Có & Messages API và structured output. \\
+OpenAI-compatible & Có & Có & Cần URL/model explicit; capability tùy server/model. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Đa provider AI khác đa provider CI/CD. M8 vẫn cần GitLab CI/Jenkins adapter và demo
+thật; bổ sung OpenAI/Gemini không làm hoàn thành milestone CI/CD đó.
+
+\section{Cấu hình độc lập và quản lý credential}
+
+\begin{longtable}{L{5.5cm} L{8.3cm}}
+\caption{Nhóm biến môi trường AI mới}\label{tab:ai-env}\\
+\toprule
+\textbf{Biến} & \textbf{Ý nghĩa} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Biến} & \textbf{Ý nghĩa} \\
+\midrule
+\endhead
+\code{DATAOPS_EMBEDDING_PROVIDER} & Chọn embedding; mặc định \code{ollama}. \\
+\code{DATAOPS_EMBEDDING_URL} & Base URL bao gồm API prefix; trống thì dùng default provider. \\
+\code{DATAOPS_EMBEDDING_MODEL} & Model ID; có thể pin bằng giá trị explicit. \\
+\code{DATAOPS_EMBEDDING_API_KEY} & Key embedding riêng, bắt buộc với native cloud. \\
+\code{DATAOPS_EMBEDDING_DIMENSIONS} & Vector dimension; mặc định 1024, phải khớp response và index. \\
+\code{DATAOPS_EMBEDDING_REQUEST_DIMENSIONS} & Bật gửi dimension; tắt cho model dimension cố định. \\
+\code{DATAOPS_LLM_PROVIDER} & Chọn LLM; mặc định \code{ollama}. \\
+\code{DATAOPS_LLM_URL} & Base URL LLM, không bắt buộc cùng endpoint embedding. \\
+\code{DATAOPS_LLM_MODEL} & Model RCA được chọn. \\
+\code{DATAOPS_LLM_API_KEY} & Key LLM riêng; không phải project token hay GitHub token. \\
+\code{DATAOPS_LLM_MAX_OUTPUT_TOKENS} & Ngân sách output; mặc định 1200. \\
+\code{DATAOPS_LLM_RESPONSE_FORMAT} & OpenAI/compatible: \code{json_schema} hoặc \code{json_object}. \\
+\code{DATAOPS_LLM_TOKEN_LIMIT_PARAMETER} & \code{max_completion_tokens} hoặc \code{max_tokens}. \\
+\code{DATAOPS_OLLAMA_URL} & Default URL chung khi provider là Ollama và URL riêng trống. \\
+\bottomrule
+\end{longtable}
+
+Settings sử dụng \code{SecretStr} và không đưa key vào identity/prompt. Native cloud thiếu key
+khiến startup fail trước request. Base URL phải là HTTP(S), có hostname và không chứa
+username/password, query hoặc fragment; adapter giữ API prefix khi nối relative endpoint.
+OpenAI/Voyage dùng Bearer header; Gemini dùng \code{x-goog-api-key}; Anthropic dùng
+\code{x-api-key}. Ollama/compatible có thể không cần key. Các quy tắc này có test tại HTTP
+boundary, không phải cam kết endpoint tùy ý là an toàn.\cite{src-ai}
+
+Default model ID là lựa chọn của phiên bản source này, không phải cam kết model tồn tại vĩnh viễn.
+Khi triển khai phải kiểm tra account được cấp quyền và pin model phù hợp. Adapter không tự
+fallback sang provider khác hoặc retry trả phí. Secret chỉ đặt trong environment/secret store,
+không đưa vào repository hay báo cáo.
+
+\section{Embedding contract và query/document}
+
+\begin{enumerate}
+  \item Input rỗng trả danh sách rỗng, không gửi HTTP request.
+  \item Kiểm tra số vector bằng số text đầu vào, dimension đúng và mọi phần tử là số hữu hạn;
+  từ chối bool, chuỗi, NaN, Infinity và response sai cấu trúc.
+  \item Response có index được sắp lại theo thứ tự input; index trùng, thiếu hoặc ngoài batch bị từ chối.
+  \item Index knowledge dùng role \code{document}; search dùng role \code{query}.
+  Voyage nhận \code{input_type}; Gemini Embeddings 1 nhận retrieval task tương ứng.
+  Nhánh Gemini Embeddings 2 dùng text task prefix thay vì gửi taskType.
+  \item Model dimension cố định có thể bỏ tham số rút gọn dimension, nhưng vẫn phải khai báo
+  đúng dimension thực tế để validation/index mapping khớp.
+\end{enumerate}
+
+Hành vi query/document và payload API được xác nhận qua mock HTTP; chất lượng truy xuất và
+độ chính xác vector của từng model thật chưa được benchmark trong thay đổi này.\cite{src-ai}
+
+\section{Tách vector space và nạp lại knowledge}
+
+Index/alias/template mới có suffix hash từ provider, endpoint, model và dimension.
+Mục đích là không tìm bằng embedding của model A trên index model B, kể cả khi cùng số chiều.
+Ngoại lệ tương thích: Ollama \code{bge-m3:567m}, 1024 chiều giữ tên index legacy.
+Ngoại lệ này không hash endpoint, nên người vận hành vẫn phải bảo đảm endpoint mới phục vụ
+cùng model/không gian vector khi giữ cấu hình legacy.\cite{src-ai}
+
+Đổi provider/model/dimension tạo index riêng; index cũ không bị xóa. Cần nạp lại runbook qua
+\code{POST /api/v1/retrieval/documents} và index lại incident knowledge.
+Chưa có migration/re-embedding tự động toàn bộ lịch sử. Đây là điều kiện sử dụng, không phải lỗi
+được xử lý bằng cách trộn các vector space.
+
+\section{Structured output và ranh giới an toàn}
+
+LLM adapter có ba contract native: OpenAI \code{response_format.json_schema}, Gemini
+\code{responseJsonSchema}, Anthropic \code{output_config.format}. Endpoint compatible có thể chọn
+JSON-object mode nếu không hỗ trợ strict schema; Pydantic/citation validation vẫn bắt buộc
+ở Control Plane.\cite{src-ai}
+
+Transport schema là bản sao của RCA schema: object đóng, field bắt buộc có mặt, constraint chi
+tiết được giữ dưới dạng mô tả và kiểm tra lại ở lớp domain. Do
+\code{recommended_action.parameters} là arbitrary JSON object, wire format chuyển field này thành
+chuỗi chứa JSON object. Adapter giải mã về dict trước validation; không bỏ partition, image tag
+hay tham số rollback. Schema/API/PostgreSQL hiện tại không bị thay đổi bởi cách biểu diễn wire.
+
+Adapter từ chối output incomplete/refused/malformed trước khi lưu RCA; Gemini thought block
+không được ghép vào JSON cuối. HTTP failure chuyển thành thông báo lỗi đã giới hạn, không trả
+raw upstream body cho client. Metadata lưu provider/model, token usage đã chuẩn hóa và duration
+đo từ HTTP cùng parse. Không buộc mọi cloud model hỗ trợ cùng temperature hoặc function calling.
+
+Thêm adapter \textbf{không} cho LLM quyền chạy tool mutation trực tiếp, không bỏ approval,
+không bỏ citation allowlist và không tự sửa incident mắc \code{ANALYZING} khi RCA invalid.
+
+\section{Cache RCA khi đổi provider}
+
+Checksum input bao gồm identity của embedding và LLM. Đổi provider, model, endpoint, output
+budget hoặc response format không lấy lại báo cáo từ cấu hình trước. API key không tham gia
+identity. Lần analyze đầu sau upgrade có thể tạo RCA version mới do checksum thay đổi; các
+lần lặp với input/cấu hình không đổi tiếp tục deduplicate.\cite{src-ai,local-tests}
+
+\section{Kiểm thử, triển khai và giới hạn xác nhận}
+
+Test dùng \code{httpx.MockTransport}, chạy adapter/factory/RAG/RCA thật với response fixture.
+Phạm vi gồm auth header, base path, thứ tự batch, vector invalid, role retrieval, schema chuyển đổi,
+parameters round-trip, refusal/truncation, upstream-error redaction, config invalid, legacy Ollama,
+vector-space isolation và cache invalidation.
+
+\textbf{Đã xác nhận local:} contract request/response và tích hợp trong application.
+\textbf{Chưa xác nhận:} cloud live smoke test, quota, billing, độ chính xác RCA, latency thực tế,
+khả năng phục hồi production và mọi model của từng provider.
+
+Compose local đã nhận biến mới. Template VPS vẫn pin image cũ và giữ cấu hình Ollama/Qwen;
+chưa rollout multi-provider. Muốn sử dụng trên VPS phải build/publish image mới, chọn URL/model/key
+đúng provider, backup rồi rollout riêng API theo health/rollback gate. Việc đó không được thực hiện
+trong lần viết báo cáo này.
+
+% =============================================================================
+\chapter{Policy Engine, Recovery và Verification}
+
+\section{Action và risk}
+
+\begin{table}[H]
+\centering
+\caption{Recovery action và risk mặc định}
+\label{tab:actions}
+\begin{tabularx}{\textwidth}{L{3.5cm} C{2.5cm} Y}
+\toprule
+\textbf{Action} & \textbf{Risk} & \textbf{Ý nghĩa} \\
+\midrule
+RETRY & LOW & Chạy lại workflow/stage trong giới hạn. \\
+QUARANTINE & MEDIUM & Cô lập dữ liệu/partition lỗi trước publish. \\
+ROLLBACK\_IMAGE & HIGH & Quay về image bất biến đã biết tốt. \\
+CREATE\_PR & MEDIUM & Đề xuất thay đổi mã nguồn qua pull request. \\
+ESCALATE & LOW & Chuyển con người xử lý, không executable. \\
+NO\_ACTION & LOW & Không thực hiện mutation. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Quy tắc policy hiện tại}
+
+Plan bị DENIED nếu RCA chưa VALIDATED, confidence dưới ngưỡng, còn missing information, action là
+ESCALATE/NO\_ACTION hoặc rollback thiếu immutable parameters. Rollback yêu cầu web/api image tag
+dạng \code{sha-<40 hex>} và full commit revision.
+
+Nếu không có lý do deny, mutating action trả REQUIRE\_APPROVAL/PENDING với lý do ``Mutating
+recovery actions require explicit human approval''. Đây là chủ đích safety-first; enum có
+AUTO\_APPROVED để mở rộng nhưng policy production demo chưa dùng.
+
+\section{Approval và audit}
+
+Operator có thể approve/reject. Danh tính người duyệt từ web session được ưu tiên; project token
+không được làm operator action. Mỗi plan/audit lưu policy version, actor, timestamp và reason.
+Plan đã quyết định không thể quyết định lại.
+
+\section{Recovery Executor}
+
+Executor nhận request provider-neutral gồm incident/attempt ID, project, branch, action, parameters
+và idempotency key. GitHub adapter hỗ trợ RETRY, QUARANTINE, ROLLBACK\_IMAGE; gọi
+\code{workflow_dispatch} tới \code{dataops-recovery.yml} bằng credential Actions write riêng.
+
+Nếu recovery credential không cấu hình, Platform dùng DisabledRecoveryExecutor và từ chối execution
+thay vì giả thành công. Parameters JSON tối đa 10.000 ký tự. Provider trả external reference dạng
+\code{github:workflow_dispatch:<attempt_id>}.
+
+\section{Idempotency và verification}
+
+Mỗi plan chỉ có một attempt. Idempotency key là SHA-256 của policy version, plan ID và action.
+Callback phải khớp cả key lẫn external reference. Callback lặp cùng nội dung trả duplicate; callback
+xung đột bị từ chối.
+
+Dispatch thành công chỉ chuyển attempt sang DISPATCHED. PASSED mới chuyển VERIFIED và đóng incident.
+FAILED chuyển attempt FAILED, incident ACTION\_REQUIRED và ghi audit.
+
+% =============================================================================
+\chapter{API và cấu trúc mã nguồn}
+
+\section{Cấu trúc repository}
+
+\begin{Verbatim}[fontsize=\small]
+src/dataops_control_plane/
+  api/routes/           # JSON API và Web UI routes
+  api/schemas.py        # Pydantic contracts/enums
+  domain/models.py      # SQLModel/PostgreSQL entities
+  services/             # Application services và adapters
+  web/templates/        # Jinja2 pages
+  web/static/           # CSS/JavaScript
+  config.py             # DATAOPS_* settings
+  main.py               # FastAPI composition root
+tests/                  # Unit/API/integration tests
+deploy/demo-vps/        # Compose, Nginx, deploy/rollback guide
+.github/workflows/      # CI, scan và publish image
+docs/                   # Thiết kế, vận hành, báo cáo, slide
+\end{Verbatim}
+
+Tại working tree ngày \SnapshotDate, phép đếm file \code{*.py} dưới \code{src/} và \code{tests/}
+ghi nhận 45 file source (7.326 dòng) và 23 file test (5.535 dòng), tính cả dòng trống/comment.
+Đây là inventory source, không phải chỉ số chất lượng hay độ phủ kiểm thử.
+
+\section{Service inventory}
+
+\begin{longtable}{L{4.3cm} L{9.5cm}}
+\caption{Các service chính}\label{tab:services}\\
+\toprule
+\textbf{Service/module} & \textbf{Chức năng} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Service/module} & \textbf{Chức năng} \\
+\midrule
+\endhead
+\code{pipeline_events} & Upsert run, transition, processed event và incident creation. \\
+\code{pipeline_logs} & Log model, redaction và storage protocol. \\
+\code{data_quality_reports} & Canonical payload, checksum, validate và duplicate. \\
+\code{evidence} & Evidence candidate, collect, sanitize, checksum và warning. \\
+\code{github_evidence} & GitHub commit/diff evidence adapter. \\
+\code{elasticsearch_logs} & Data Stream log index/search/retention. \\
+\code{elasticsearch_knowledge} & Knowledge mapping, BM25 và dense-vector search. \\
+\code{ollama_embeddings} & Embed batch và kiểm tra dimensions. \\
+\code{retrieval} & Index document, filter, parallel retrieval và RRF. \\
+\code{ollama_rca} & HTTP LLM client và structured output. \\
+\code{ai_providers} & Factory lựa chọn embedding/LLM và cấu hình HTTP client/auth. \\
+\code{http_embeddings} & OpenAI/Gemini/Voyage/compatible embedding adapter. \\
+\code{http_rca} & OpenAI/Gemini/Anthropic/compatible LLM adapter. \\
+\code{ai_payloads} & Vector/JSON validation, ordering và strict transport schema. \\
+\code{rca_agent} & LangGraph orchestration, evidence gate và output validation. \\
+\code{recovery_policy} & Plan, risk, deny/approval rules. \\
+\code{recovery_execution} & Attempt, idempotency, dispatch và verification. \\
+\code{github_recovery} & GitHub workflow dispatch adapter. \\
+\code{recovery_audit} & Append audit event. \\
+\code{web_identity} & Bootstrap, scrypt, login/session/logout. \\
+\code{web_members} & OWNER member administration và invariants. \\
+\code{web_projects} & Project/token access, delete và scoping. \\
+\code{provider_onboarding} & Sinh GitHub workflow/config/secrets contract. \\
+\bottomrule
+\end{longtable}
+
+\section{API catalog}
+
+\begin{longtable}{L{2.0cm} L{7.1cm} L{4.6cm}}
+\caption{Endpoint đã hiện thực}\label{tab:api}\\
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Mục đích/quyền} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Method} & \textbf{Path} & \textbf{Mục đích/quyền} \\
+\midrule
+\endhead
+GET & \code{/health} & Readiness, public \\
+POST & \code{/api/v1/auth/bootstrap} & Bootstrap owner một lần \\
+POST & \code{/api/v1/auth/login} & Tạo web session \\
+POST & \code{/api/v1/auth/logout} & Revoke session \\
+GET & \code{/api/v1/me} & User/workspace context \\
+GET/POST/PATCH/DELETE & \code{/api/v1/workspaces/:id/members} & OWNER member administration \\
+GET/POST & \code{/api/v1/workspaces/:id/projects} & List/create project \\
+DELETE & \code{/api/v1/workspaces/:id/projects/:project} & OWNER guarded delete \\
+GET/POST & \code{/api/v1/projects/:id/tokens} & List/create token \\
+DELETE & \code{/api/v1/projects/:id/tokens/:token} & Revoke token \\
+GET & \code{/api/v1/projects/:id/onboarding/github} & Workflow/config generator \\
+POST & \code{/api/v1/events/pipeline} & Agent pipeline event \\
+GET & \code{/api/v1/runs/:run_id} & Run detail \\
+POST & \code{/api/v1/runs/:run_id/logs} & Agent log batch \\
+GET & \code{/api/v1/runs/:run_id/logs} & Log search \\
+POST & \code{/api/v1/runs/:run_id/reports/data-quality} & DQ report upload \\
+GET & \code{/api/v1/incidents} & Incident list \\
+GET & \code{/api/v1/incidents/:id} & Incident detail \\
+POST & \code{/api/v1/incidents/:id/collect-evidence} & Thu evidence \\
+GET & \code{/api/v1/incidents/:id/evidence} & Đọc evidence \\
+POST & \code{/api/v1/incidents/:id/index-knowledge} & Index incident summary \\
+POST & \code{/api/v1/incidents/:id/analyze} & Chạy RCA \\
+GET & \code{/api/v1/incidents/:id/rca} & Đọc RCA \\
+POST & \code{/api/v1/retrieval/documents} & Nạp knowledge \\
+POST & \code{/api/v1/retrieval/search} & Hybrid search \\
+POST & \code{/api/v1/incidents/:id/recovery-plans} & Tạo policy plan \\
+POST & \code{/api/v1/incidents/:id/recovery-plans/:plan/approve} & Approve \\
+POST & \code{/api/v1/incidents/:id/recovery-plans/:plan/reject} & Reject \\
+POST & \code{/api/v1/incidents/:id/recovery-plans/:plan/execute} & Dispatch recovery \\
+GET & \code{/api/v1/incidents/:id/recovery-audit} & Audit trail \\
+POST & \code{/api/v1/incidents/:id/recovery-attempts/:attempt/verification} & Agent verification \\
+GET & \code{/setup, /login, /app, /app/projects/:id} & Web UI pages \\
+GET & \code{/app/runs/:id, /app/incidents/:id} & Web UI detail \\
+\bottomrule
+\end{longtable}
+
+FastAPI tự sinh OpenAPI tại \code{/docs}. Web UI routes không đưa vào schema.
+
+% =============================================================================
+\chapter{CI/CD, container và triển khai}
+
+\section{CI workflow của Platform}
+
+\begin{table}[H]
+\centering
+\caption{Các job GitHub Actions}
+\label{tab:ci-jobs}
+\begin{tabularx}{\textwidth}{L{3.7cm} Y}
+\toprule
+\textbf{Job} & \textbf{Nội dung} \\
+\midrule
+quality & uv sync, Ruff lint, format check, pytest + coverage. \\
+elasticsearch-integration & Khởi tạo Elasticsearch 9.4.4 và chạy test log/knowledge adapter. \\
+container & Docker build và Trivy scan HIGH/CRITICAL, fail build nếu phát hiện. \\
+publish & Buildx/QEMU, publish GHCR amd64/arm64, provenance và SBOM. \\
+publish-dockerhub & Conditional publish khi đủ namespace/username/token. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Các GitHub Actions được pin bằng full commit SHA để giảm rủi ro supply chain.
+
+\section{Docker image}
+
+Runtime dựa trên Python 3.11 slim-bookworm, dùng uv multi-stage, install dependency frozen, xóa
+build tooling không cần thiết và chạy bằng user non-root UID 10001. Image có healthcheck HTTP và
+không chứa secret. Patch \code{libpcre2-8-0} loại bỏ hai finding High trong runtime scan.
+
+Image demo:
+\url{ghcr.io/andyanh174/dataops-control-plane:sha-5575c6e31bdc62c65bbba3a07bd0bf62f9f24577}.
+Kích thước khoảng 146,2 MiB theo phép đo release tháng 9. Image này chưa chứa multi-provider AI;
+không có kết quả build/scan/publish mới trong lần cập nhật báo cáo.\cite{deployment}
+
+\section{Docker Compose}
+
+\begin{itemize}
+  \item API: FastAPI, healthcheck, dependency condition, bind loopback/private interface.
+  \item PostgreSQL 17.6 Alpine: volume \code{postgres_data}, \code{pg_isready}.
+  \item Elasticsearch 9.4.4: single node, volume, memory limit và cluster health.
+  \item Kibana 9.4.4: tùy chọn operator UI, bind loopback.
+  \item AI: Ollama ở endpoint bên ngoài hoặc cloud HTTP; model không đóng vào image Platform.
+\end{itemize}
+
+Local Compose tắt Elastic Security để phát triển. Production phải bật TLS/auth/API key và không
+public Elasticsearch/Kibana/Ollama.
+
+\section{Cấu hình runtime chính}
+
+\begin{longtable}{L{5.0cm} L{6.0cm} L{2.6cm}}
+\caption{Biến môi trường quan trọng}\label{tab:env}\\
+\toprule
+\textbf{Tên} & \textbf{Vai trò/default} & \textbf{Nhạy cảm} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tên} & \textbf{Vai trò/default} & \textbf{Nhạy cảm} \\
+\midrule
+\endhead
+\code{DATAOPS_DATABASE_URL} & SQLite dev hoặc PostgreSQL Compose & Có \\
+\code{DATAOPS_PUBLIC_URL} & Origin public của Web UI/API & Không \\
+\code{DATAOPS_WEB_SESSION_TTL_HOURS} & 12 giờ & Không \\
+\code{DATAOPS_WEB_SESSION_COOKIE_SECURE} & True ở HTTPS & Không \\
+\code{DATAOPS_AGENT_TOKEN} & Legacy instance bearer token & Có \\
+\code{DATAOPS_ELASTICSEARCH_URL} & Elasticsearch endpoint & Không \\
+\code{DATAOPS_ELASTICSEARCH_API_KEY} & Production Elastic authentication & Có \\
+\code{DATAOPS_ELASTICSEARCH_LOG_RETENTION} & 30d & Không \\
+\code{DATAOPS_EMBEDDING_PROVIDER} & Chọn provider; default ollama & Không \\
+\code{DATAOPS_EMBEDDING_URL} & Base URL theo provider & Không \\
+\code{DATAOPS_EMBEDDING_MODEL} & Default theo provider & Không \\
+\code{DATAOPS_EMBEDDING_API_KEY} & Key embedding cloud riêng & Có \\
+\code{DATAOPS_EMBEDDING_DIMENSIONS} & 1024 & Không \\
+\code{DATAOPS_LLM_PROVIDER} & Chọn provider; default ollama & Không \\
+\code{DATAOPS_LLM_URL} & Base URL theo provider & Không \\
+\code{DATAOPS_LLM_MODEL} & Default theo provider; demo cũ Qwen & Không \\
+\code{DATAOPS_LLM_API_KEY} & Key LLM cloud riêng & Có \\
+\code{DATAOPS_LLM_MAX_OUTPUT_TOKENS} & 1200, có thể override & Không \\
+\code{DATAOPS_LLM_CONTEXT_TOKENS} & 8192 & Không \\
+\code{DATAOPS_RCA_CONTEXT_MAX_CHARS} & 16000 & Không \\
+\code{DATAOPS_GITHUB_TOKEN} & Read Contents/private repo & Có \\
+\code{DATAOPS_GITHUB_RECOVERY_TOKEN} & Actions write recovery credential & Có \\
+\code{DATAOPS_GITHUB_RECOVERY_WORKFLOW} & dataops-recovery.yml & Không \\
+\bottomrule
+\end{longtable}
+
+\section{Triển khai demo public -- minh chứng lịch sử}
+
+Phần này trình bày báo cáo triển khai ngày 15/09/2026, không khẳng định trạng thái live hiện tại
+và không bao gồm rollout cloud adapter.\cite{deployment}
+
+\begin{itemize}
+  \item Console: \url{https://dataops-console.andyanh.id.vn}.
+  \item Demo app: \url{https://dataops.andyanh.id.vn}.
+  \item Nginx ở edge server, Certbot/TLS và HSTS.
+  \item PostgreSQL/Elasticsearch giữ volume; chỉ API được recreate khi rollout.
+\end{itemize}
+
+Backup trước release:
+\code{/opt/dataops-demo/backups/dataops-pre-5575c6e-20260915T162801Z.sql.gz}, SHA-256
+\code{1f98a256000f3395397926f363347819e692df15c91dadc7d60cd16b756bf2bd}.
+
+Baseline trước deploy: 1 user, 1 workspace, 1 membership, 1 project, 18 run và 5 incident. Rollout
+không xóa hoặc tạo lại volume. API healthy khoảng 10 giây sau start.
+
+\section{Rollback}
+
+Rollback bằng immutable image tag đã biết tốt, validate Compose, recreate riêng API và kiểm tra
+internal/public health cùng số lượng dữ liệu. PostgreSQL chỉ restore khi có bằng chứng dữ liệu bị
+thay đổi; không tự động restore cho rollback application đơn thuần.
+
+% =============================================================================
+\chapter{Tiến độ và toàn bộ chức năng đã làm}
+
+\section{Milestone M1--M8}
+
+\begin{longtable}{C{1.1cm} L{3.8cm} L{6.5cm} L{2.5cm}}
+\caption{Trạng thái milestone}\label{tab:milestones}\\
+\toprule
+\textbf{Mốc} & \textbf{Phạm vi} & \textbf{Kết quả} & \textbf{Trạng thái} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mốc} & \textbf{Phạm vi} & \textbf{Kết quả} & \textbf{Trạng thái} \\
+\midrule
+\endhead
+M1 & Ingestion/incident & Event, run transition, processed event, one incident/run & \statusdone \\
+M2 & Evidence & Metadata, log, GitHub diff, redact, checksum, warning & \statusdone \\
+M3 & Data Quality & Contract 1.x, report persistence, scenario, upload trước fail & \statusdone \\
+M4 & Hybrid Retrieval & Knowledge index, embedding adapter, BM25/vector/filter/RRF & \statusdone \\
+M5 & Agentic RCA & LangGraph, prompt/schema/citation validation; model thật fail & \statuspartial \\
+M6 & Recovery & Policy, approval, GitHub adapter, audit, verification & \statusdone \\
+M7 & Web Platform & Auth, workspace/member, project/token, onboarding, UI & \statusdone \\
+M8 & Đa CI/CD provider & Adapter boundary có; GitLab/Jenkins chưa chạy thật & \statusplanned \\
+AI+ & Đa AI provider & Factory/HTTP adapter/vector/cache; cloud mới kiểm thử mô phỏng & \statusdone{} local \\
+\bottomrule
+\end{longtable}
+
+\section{Danh sách chức năng hoàn thành}
+
+\begin{longtable}{L{5.6cm} L{6.1cm} L{1.9cm}}
+\caption{Inventory chức năng đã xây dựng}\label{tab:feature-inventory}\\
+\toprule
+\textbf{Chức năng} & \textbf{Minh chứng} & \textbf{Mức} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Chức năng} & \textbf{Minh chứng} & \textbf{Mức} \\
+\midrule
+\endhead
+Health/readiness API & \code{/health}, container/Compose healthcheck & Đạt \\
+Normalized pipeline event & Pydantic contract và provider-neutral fields & Đạt \\
+Run idempotency/state transition & Event PK + external identity unique & Đạt \\
+Incident auto-creation & FAILED tạo một incident/run & Đạt \\
+Pipeline log ingestion/search & Elasticsearch adapter + tests & Đạt \\
+Data Quality report & Contract/checksum/redaction/duplicate & Đạt \\
+Evidence bundle & 4 evidence trong failure demo & Đạt \\
+GitHub commit evidence & Adapter đọc diff public/private & Đạt \\
+Knowledge document/index & RUNBOOK/summary/postmortem/code chunk & Đạt \\
+BGE-M3 embedding & 1024 dimensions, demo index thành công & Đạt \\
+Embedding đa provider & OpenAI/Gemini/Voyage/compatible adapter và test & Đạt local \\
+LLM đa provider & OpenAI/Gemini/Anthropic/compatible adapter và test & Đạt local \\
+Vector-space isolation & Index theo identity, không trộn model khác & Đạt local \\
+RCA cache identity & Test đổi embedding và endpoint LLM & Đạt local \\
+Cloud live smoke test & Chưa có key và phép gọi API thật & Kế tiếp \\
+Hybrid Retrieval & BM25 + vector + RRF + filter & Đạt \\
+LangGraph RCA orchestration & 5 node workflow, one LLM call & Đạt code \\
+RCA thực tế & Gemma/Qwen cùng HTTP 422 & Chưa đạt \\
+Deterministic policy & Confidence/missing/action/rollback checks & Đạt \\
+Human approval/rejection & Session actor và audit & Đạt \\
+GitHub recovery dispatch & workflow_dispatch adapter & Đạt \\
+Recovery idempotency & One attempt/plan + SHA-256 key & Đạt \\
+Verification closure & Passed resolve; failed action required & Đạt \\
+Owner bootstrap/login/logout & scrypt và hashed session & Đạt \\
+Workspace RBAC & OWNER/OPERATOR/VIEWER & Đạt \\
+Member administration & Create/change/remove + owner invariants & Đạt \\
+Project registration/list/delete & Owner guarded deletion & Đạt \\
+Scoped integration token & Hash, prefix, scope, expiry, revoke & Đạt \\
+GitHub onboarding generator & Workflow/config/secrets response & Đạt \\
+Web dashboard/pages & Setup, login, project, run, incident & Đạt \\
+Container hardening & Non-root, frozen lock, healthcheck & Đạt \\
+CI quality/integration/security & Ruff, pytest, Elastic, Trivy & Đạt \\
+GHCR multi-arch publish & amd64/arm64 + SBOM/provenance & Đạt \\
+Docker Hub publish & Job conditional, chưa có credentials & Một phần \\
+GitLab/Jenkins provider & Chưa hiện thực & Kế tiếp \\
+\bottomrule
+\end{longtable}
+
+\section{Đối chiếu Definition of Done}
+
+MVP đã đạt onboarding GitHub, success/failure correlation, lưu audit, token scoping, project delete,
+volume persistence và member administration. Chưa đạt đầy đủ: RCA hợp lệ trên model thật, ít nhất
+năm scenario lặp lại có baseline, demo đủ retry/quarantine/rollback, Docker Hub release và provider
+CI/CD thứ hai. Không dùng một tỷ lệ hoàn thành ước lượng để thay thế các điều kiện nghiệm thu này;
+hoàn thành source không đồng nghĩa production readiness.
+
+% =============================================================================
+\chapter{Kiểm thử và kết quả demo}
+
+\section{Chiến lược kiểm thử}
+
+23 file test bao phủ settings, health, auth, member/project/UI, event, incident, log, report,
+evidence, GitHub adapters, embedding, retrieval, RCA và recovery. Test dependency injection dùng
+SQLite/in-memory fake cho service phù hợp; Elasticsearch có job integration thật riêng.
+
+\section{Kết quả kiểm thử local sau mở rộng AI}
+
+\begin{table}[H]
+\centering
+\caption{Kết quả đã ghi nhận ngày 02/10/2026 cho working tree đa provider}
+\label{tab:local-tests}
+\begin{tabularx}{\textwidth}{L{5.0cm} Y}
+\toprule
+\textbf{Kiểm tra} & \textbf{Kết quả/phạm vi} \\
+\midrule
+Pytest toàn bộ & 141 passed, 2 skipped; thời gian 120,20 giây. \\
+Hai test bị skip & Elasticsearch log/knowledge integration; chưa đặt
+\code{DATAOPS_TEST_ELASTICSEARCH_URL}. \\
+Ruff lint & Passed. \\
+Ruff format check & Passed; 86 file đã đúng định dạng. \\
+Git diff whitespace & Passed. \\
+Compose config & Cả local và demo-vps hợp lệ; chỉ validate, không khởi động/rollout. \\
+Cloud HTTP contract & MockTransport; không phát sinh cloud API call/billing. \\
+Cloud model thật & Chưa kiểm thử; cần key và quyền truy cập model. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Kết quả local trên là log kiểm thử đã ghi nhận trong lượt phát triển trước, không phải một CI
+release mới trên GitHub. Kiểm tra syntax/contract không đo chất lượng root cause; không lấy số
+test passed để suy ra tỷ lệ RCA chính xác. Hai integration test skipped không được ghi là
+integration passed cho working tree mới.\cite{local-tests}
+
+\section{Kết quả release tháng 9}
+
+Các kết quả sau chỉ thuộc release được ghi nhận trong báo cáo 15/09/2026.\cite{deployment}
+
+\begin{table}[H]
+\centering
+\caption{Kiểm tra sau deploy release tháng 9, không phải source mới}
+\label{tab:release-result}
+\begin{tabularx}{\textwidth}{Y C{4.1cm}}
+\toprule
+\textbf{Kiểm tra} & \textbf{Kết quả} \\
+\midrule
+Internal/public health & HTTP 200 \\
+TLS verify & Thành công \\
+Login page & HTTP 200 \\
+Members API chưa đăng nhập & HTTP 401 \\
+Bộ test & 96 passed \\
+Elasticsearch integration & Passed \\
+Trivy & 0 High, 0 Critical \\
+GHCR image & amd64 + arm64 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Pipeline success}
+
+Run: \url{https://github.com/AndyAnh174/dataops-demo-app/actions/runs/34995816200}.
+
+\begin{table}[H]
+\centering
+\caption{Số liệu pipeline thành công}
+\label{tab:success}
+\begin{tabularx}{\textwidth}{Y C{5cm}}
+\toprule
+Tổng job & 9 phút 38 giây \\
+Setup Node/cache & 2 phút 42 giây \\
+DataOps Agent step & 6 phút 35 giây \\
+Event / DQ report / log & 2 / 1 / 813 \\
+Run / incident mới & SUCCESS / 0 \\
+Ứng dụng sau deploy & HTTP 200, khoảng 0,256 giây \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Stage xấp xỉ: data-quality 18,5s; backend 7,0s; frontend 84,8s; build 115,0s; scan
+104,9s; registry login 2,0s; publish 21,0s; deploy 41,3s. Completion event đến Platform khoảng
+0,17s sau log deploy.
+
+\section{Pipeline failure}
+
+Run: \url{https://github.com/AndyAnh174/dataops-demo-app/actions/runs/34997172237}.
+
+\begin{table}[H]
+\centering
+\caption{Số liệu pipeline lỗi có kiểm soát}
+\label{tab:failure}
+\begin{tabularx}{\textwidth}{Y C{5cm}}
+\toprule
+Kịch bản & null\_rate \\
+Tổng job & 5 phút 8 giây \\
+Agent đến khi phát hiện lỗi & khoảng 30 giây \\
+Event / report / log & 2 / 1 / 56 \\
+Incident & 1 \\
+Evidence & 4, 0 warning, 0 duplicate \\
+Build/publish/deploy & Không chạy \\
+Revision trước lỗi & Vẫn healthy \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Kết quả chứng minh failure containment: quality gate chặn release lỗi trước build và runtime không
+bị thay đổi. BGE-M3 tạo incident knowledge document trong khoảng 60 giây.
+
+\section{Đánh giá kỹ thuật lịch sử và giới hạn phép đo}
+
+Bảng sau giữ lại đánh giá tự chấm trong báo cáo triển khai tháng 9. Điểm số không phải benchmark
+chuẩn hóa, không phải điểm hội đồng và không phải đánh giá lại sau multi-provider.
+Chưa có đủ số lần lặp/ground truth để kết luận về cải thiện accuracy, MTTR hoặc overhead của AI
+provider mới.\cite{deployment}
+
+\begin{table}[H]
+\centering
+\caption{Điểm tự đánh giá của demo tháng 9}
+\label{tab:scores}
+\begin{tabularx}{\textwidth}{L{4.4cm} C{2cm} Y}
+\toprule
+\textbf{Hạng mục} & \textbf{Điểm} & \textbf{Nhận xét} \\
+\midrule
+Deployment safety & 9/10 & Backup, immutable tag, health gate, rollback \\
+Telemetry/correlation & 9/10 & Event/report/log đúng run \\
+Failure containment & 9/10 & Lỗi không được build/publish/deploy \\
+Web/Auth & 8/10 & Nền tảng tốt; cần UAT ba tài khoản \\
+AI RCA reliability & 4/10 & Evidence/RAG đạt, structured RCA thất bại \\
+Performance & 6/10 & Cache và build/scan tốn thời gian \\
+Operability & 7/10 & Dashboard/ELK/rollback có; thiếu analysis failed \\
+\midrule
+\textbf{Tổng quan} & \textbf{7,4/10} & \textbf{Demo kỹ thuật; AI RCA chưa production-ready} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =============================================================================
+\chapter{Bảo mật, giới hạn và rủi ro}
+
+\section{Kiểm soát đã có}
+
+\begin{itemize}
+  \item Token/project scoping, hash-at-rest, expiry/revoke và last-used tracking.
+  \item Session token hash, scrypt password, same-origin mutation và security headers.
+  \item Credential GitHub read tách credential recovery Actions write.
+  \item Secret redaction trước persistence và trước prompt.
+  \item Prompt không chứa token/DB password/provider credential; cloud key chỉ dùng ở auth header.
+  \item Policy/approval/verification ngăn LLM có side effect trực tiếp.
+  \item Container non-root, scan High/Critical, action pin SHA, SBOM và provenance.
+  \item Elasticsearch/Kibana bind loopback trong Compose.
+\end{itemize}
+
+\section{Giới hạn hiện tại}
+
+\begin{enumerate}
+  \item RCA output chưa ổn định; chưa có repair pass và failure state đúng.
+  \item SQLite dev dùng \code{create_all}; chưa có migration framework/versioned schema chính thức.
+  \item Local Compose tắt Elastic Security; chỉ phù hợp development/demo network được kiểm soát.
+  \item Legacy instance token còn tồn tại song song project token.
+  \item Chưa có rate limit cho login/ingestion và authentication audit đầy đủ.
+  \item Chưa chứng minh signed provider webhook; flow hiện dựa chủ yếu Agent callback.
+  \item Chưa UAT toàn bộ UI với ba tài khoản độc lập.
+  \item Chưa chạy benchmark đủ F01--F06 và chưa có baseline so sánh bốn phương pháp.
+  \item Provider-neutral mới được chứng minh ở kiến trúc; chưa có provider thứ hai chạy thật.
+  \item Credential từng chia sẻ ngoài secret manager cần được rotate/revoke trước production.
+  \item Cloud provider mới chưa được smoke test thật hoặc rollout lên VPS.
+  \item Đổi embedding cần re-ingest knowledge; chưa có bulk re-embedding/migration tự động.
+  \item Chưa có UI quản trị AI provider/key; cấu hình hiện tại bằng environment.
+  \item Chưa hỗ trợ Vertex AI IAM, Bedrock hoặc Azure OpenAI native adapter; endpoint compatible
+  chỉ dùng được khi API contract phù hợp.
+\end{enumerate}
+
+\section{Rủi ro và biện pháp}
+
+\begin{longtable}{L{4.0cm} L{4.7cm} L{5.1cm}}
+\caption{Rủi ro chính}\label{tab:risks}\\
+\toprule
+\textbf{Rủi ro} & \textbf{Tác động} & \textbf{Biện pháp} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Rủi ro} & \textbf{Tác động} & \textbf{Biện pháp} \\
+\midrule
+\endhead
+LLM hallucination/schema sai & RCA sai hoặc không dùng được & Validation, citation, deny, repair giới hạn \\
+Duplicate callback & Dữ liệu/action lặp & Unique constraint và idempotency key \\
+Secret trong log & Rò rỉ qua search/prompt & Redact hai lớp, limit context \\
+Cloud data transfer & Evidence có thể rời hạ tầng self-hosted & Owner duyệt dữ liệu được gửi,
+redact trước prompt; dùng Ollama nếu không cho phép cloud \\
+Quota/chi phí cloud & RCA/index bị gián đoạn hoặc phát sinh phí & Key riêng, timeout/output budget,
+không fallback/retry mù; đo usage thực tế \\
+Đổi embedding sai index & Retrieval không đúng ngữ nghĩa & Index identity và re-ingest knowledge,
+không trộn vector space \\
+Provider API lỗi & Evidence/recovery gián đoạn & Warning, timeout, partial bundle, retry giới hạn \\
+Recovery sai & Ảnh hưởng production & Approval, immutable rollback, verification \\
+Storage mất dữ liệu & Mất audit/log & Volume, backup, retention, restore guide \\
+Compromised CI dependency & Supply-chain attack & Pin action SHA, scan, SBOM/provenance \\
+\bottomrule
+\end{longtable}
+
+% =============================================================================
+\chapter{Kế hoạch hoàn thiện}
+
+\section{P0 -- RCA fail-safe}
+
+\begin{enumerate}
+  \item Ghi lỗi Pydantic chi tiết ở log nội bộ, trả failure category an toàn ra API.
+  \item Thêm tối đa một lượt JSON repair với validation feedback.
+  \item Bổ sung \code{ANALYSIS_FAILED} hoặc chuyển \code{ACTION_REQUIRED} khi repair thất bại.
+  \item Regression test bằng output thật của Gemma/Qwen: JSON, enum, citation và knowledge ID sai.
+  \item Chạy lại incident demo đến khi RCA được lưu hợp lệ có citation.
+\end{enumerate}
+
+\section{P1 -- Đánh giá và vận hành}
+
+\begin{enumerate}
+  \item Smoke test từng cloud provider được chọn bằng key từ secret store; đo latency, token,
+  quota, schema-valid rate và citation-valid rate trên cùng incident/evidence.
+  \item Build/scan/publish image chứa multi-provider, backup và rollout riêng API; nạp lại knowledge
+  nếu đổi embedding, kiểm tra health/RCA và giữ rollback image trước.
+  \item Chạy F01--F06 lặp lại; đo root-cause accuracy, evidence recall@k, unsupported-claim rate,
+  latency, recovery success và unsafe action rate.
+  \item So sánh rule-based, LLM raw log, LLM+Hybrid RAG và Agentic Hybrid RAG.
+  \item UAT OWNER/OPERATOR/VIEWER cho member, project, token và approval.
+  \item Tối ưu npm/cache và Docker layer; thêm stage.started/stage.completed để đo chính xác.
+  \item Thêm migration tooling, rate limit, auth audit và secret manager.
+\end{enumerate}
+
+\section{P2 -- Phân phối và đa nền tảng}
+
+\begin{enumerate}
+  \item Cấu hình Docker Hub token/variables, phát hành SemVer multi-arch và smoke test máy sạch.
+  \item Hoàn thiện install, upgrade, migration, backup và rollback guide.
+  \item Xây GitLab CI hoặc Jenkins adapter và chạy cùng success/failure scenario.
+  \item Đối chiếu diff core để chứng minh thêm provider không phải viết lại pipeline intelligence.
+\end{enumerate}
+
+\section{Definition of Done cuối}
+
+Đề tài được xem là hoàn tất khi có: RCA hợp lệ có citation; ít nhất năm fault scenario và baseline;
+retry/quarantine/rollback có approval + verification; UAT ba role; Docker Hub release bất biến; restart
+không mất dữ liệu; provider thứ hai chạy cùng incident flow; tài liệu cài đặt/demo khớp hệ thống.
+
+% =============================================================================
+\chapter{Kết luận}
+
+Dự án đã hình thành một hệ thống end-to-end thay vì chỉ dừng ở mô hình AI. Telemetry, incident,
+evidence, Hybrid RAG, policy/recovery, Web UI, authentication và triển khai container đã có mã nguồn,
+test và minh chứng thực tế. Pipeline failure chứng minh quality gate bảo vệ revision đang chạy.
+
+Thực nghiệm cũng chỉ ra kết luận quan trọng: model nhỏ có thể nhanh nhưng không bảo đảm schema hoặc
+function calling. Vì vậy đóng góp cốt lõi của đề tài là kiến trúc evidence-first, policy-controlled và
+verification-required. LLM được xem là một thành phần không đáng tin cần validate, không phải tác
+nhân có quyền sản xuất.
+
+Ở snapshot hiện tại, hệ thống phù hợp demo kỹ thuật và tiếp tục nghiên cứu. Trọng tâm tiếp theo là
+làm RCA fail-safe và đo lường được, hoàn thiện benchmark, phát hành self-hosted ổn định và chứng minh
+provider thứ hai.
+
+Multi-provider AI đã có implementation và contract test, nhưng chưa bổ sung bằng chứng cloud
+thật. Khả năng thay provider tạo điều kiện A/B model; chưa có kết quả chứng minh model cloud
+khắc phục lỗi RCA lịch sử. Vì vậy việc cải thiện độ tin cậy phải được đánh giá bằng thực nghiệm,
+không suy ra từ tên provider hay số tham số.\cite{src-ai,local-tests}
+
+% =============================================================================
+\appendix
+\chapter{Kịch bản demo đề xuất}
+
+\begin{enumerate}
+  \item Mở Web Console, đăng nhập owner và giới thiệu dashboard/project.
+  \item Mở onboarding để cho thấy workflow, \code{dataops.yaml} và Secrets cần thiết.
+  \item Mở pipeline success, đối chiếu run, 813 log, DQ report và không có incident.
+  \item Mở pipeline \code{null_rate}, đối chiếu failed stage, report, incident và bốn evidence.
+  \item Trình bày Hybrid Retrieval và RCA request; nêu trung thực model trả 422.
+  \item Trình bày Policy/Approval/Verification và giải thích vì sao AI không tự chạy recovery.
+  \item Kết thúc bằng progress M1--M8 và roadmap P0--P2.
+\end{enumerate}
+
+\chapter{Đường dẫn minh chứng}
+\label{app:evidence}
+
+\section{Sổ nguồn và phạm vi xác nhận}
+
+Các mã E dưới đây liên kết nhóm claim với nguồn cụ thể. Nguồn code local do trợ lý đối chiếu;
+nguồn test dựa trên log chạy đã ghi nhận; nguồn triển khai là hồ sơ lịch sử.
+\textbf{Tất cả còn chờ tác giả đọc, xác nhận và duyệt trước khi nộp}; không có xác nhận của
+người dùng được tự suy diễn. Bản báo cáo giữ trạng thái bản thảo.
+
+\begin{longtable}{L{1.0cm} L{4.0cm} L{8.4cm}}
+\caption{Sổ minh chứng của bản thảo}\label{tab:evidence-ledger}\\
+\toprule
+\textbf{Mã} & \textbf{Claim/nhóm nội dung} & \textbf{Nguồn và giới hạn} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Claim/nhóm nội dung} & \textbf{Nguồn và giới hạn} \\
+\midrule
+\endhead
+E01 & C01: core/API/state; các chương domain, telemetry, recovery &
+\code{api/schemas.py}, \code{domain/models.py}, application services và test tương ứng,
+dưới \code{src/dataops_control_plane/}.\cite{src-core} \\
+E02 & C02: auth/UI/RBAC/project/token &
+\code{services/web_identity.py}, \code{web_members.py}, \code{web_projects.py},
+\code{web/templates/}; test web/auth/member/project.\cite{src-web} \\
+E03 & C03: retrieval/RCA/citation/policy &
+\code{services/retrieval.py}, \code{rca_agent.py}, \code{recovery_policy.py},
+\code{elasticsearch_knowledge.py}; test RCA/retrieval/recovery.\cite{src-rag} \\
+E04 & C04: adapter/provider/vector/schema/cache &
+\code{config.py}, \code{main.py}, \code{services/ai_providers.py},
+\code{http_embeddings.py}, \code{http_rca.py}, \code{ai_payloads.py};
+\code{docs/14-ai-providers.md}.\cite{src-ai} \\
+E05 & N01/R01: 141 passed, 2 skipped; Ruff/Compose &
+Log kiểm thử local ngày 02/10/2026 đã ghi nhận trong lượt phát triển. Không phải cloud
+live test; không phải CI mới; chưa lưu transcript raw thành artifact kèm báo cáo.\cite{local-tests} \\
+E06 & N02/R02: demo, image scan, A/B model tháng 9 &
+\code{docs/13-deployment-evaluation-2026-09-15.md}, các bảng và phụ lục A/B.
+Không tái đo VPS trong lần cập nhật này.\cite{deployment} \\
+E07 & M01: CI/container/Compose &
+\code{.github/workflows/ci.yml}, \code{Dockerfile}, \code{compose.yaml},
+\code{deploy/demo-vps/compose.yaml}; cấu hình local, không xác nhận deploy mới.\cite{src-ci} \\
+E08 & N03: số file và số dòng &
+Đếm ngày 03/10/2026 bằng \code{rg --files} và \code{Get-Content}:
+45 source file/7.326 dòng; 23 test file/5.535 dòng; bao gồm comment/dòng trống. \\
+E09 & Ghi chép FunctionGemma &
+Báo cáo cũ; raw log chưa gắn lại vào bản thảo này. Chưa xác nhận độc lập; không dùng để
+khẳng định function calling của mọi model. \\
+\bottomrule
+\end{longtable}
+
+\section{Đường dẫn tra cứu}
+
+\begin{longtable}{L{4.5cm} L{9.5cm}}
+\toprule
+\textbf{Nội dung} & \textbf{Đường dẫn} \\
+\midrule
+Control Plane & \url{https://github.com/AndyAnh174/dataops-control-plane} \\
+DataOps Agent & \url{https://github.com/AndyAnh174/dataops-agent} \\
+Web Console & \url{https://dataops-console.andyanh.id.vn} \\
+Demo App & \url{https://dataops.andyanh.id.vn} \\
+Success run & \url{https://github.com/AndyAnh174/dataops-demo-app/actions/runs/34995816200} \\
+Failure run & \url{https://github.com/AndyAnh174/dataops-demo-app/actions/runs/34997172237} \\
+HTML slides & \code{docs/slides-dataops.html} \\
+Progress report & \code{docs/bao-cao-tien-do-tieu-luan.tex} \\
+Full report & \code{docs/bao-cao-day-du-du-an.tex} \\
+AI provider guide & \code{docs/14-ai-providers.md} \\
+\bottomrule
+\end{longtable}
+
+\chapter{Hướng dẫn biên dịch và hoàn thiện bản nộp}
+
+Lần kiểm tra bằng compiler tích hợp ngày 03/10/2026 không tạo được PDF do lỗi môi trường
+\emph{Unable to find standard directories for platform}, không có chẩn đoán lỗi source.
+Kiểm tra tĩnh xác nhận environment begin/end cân bằng, không trùng label, mọi citation có
+bibitem và không có input/ảnh ngoài. Các kiểm tra này \textbf{không thay thế biên dịch hoặc
+kiểm tra trình bày PDF}; kết quả biên dịch PDF hiện chưa được xác nhận.
+
+\begin{enumerate}
+  \item File này độc lập, không cần upload thư mục source, ảnh, \code{.bib} hay file phụ.
+  Có thể upload vào Overleaf và đặt làm Main document.
+  \item Chọn pdfLaTeX; source có nhánh UTF-8/T5 cho tiếng Việt. XeLaTeX/LuaLaTeX cũng có
+  nhánh font Unicode với TeX Gyre Termes.
+  \item Biên dịch hai lần nếu mục lục/tham chiếu chưa cập nhật; editor có thể tự quản lý các lượt.
+  \item Điền \code{StudentName}, \code{StudentID}, \code{ClassName}, \code{AdvisorName}
+  ở đầu source. Không tự suy diễn thông tin tác giả hoặc giảng viên.
+  \item Đối chiếu quy định trình bày của khoa/giảng viên; đây là bố cục kỹ thuật đề xuất,
+  chưa được xác nhận là template chính thức.
+  \item Tác giả mở các nguồn trong sổ minh chứng, xác nhận nội dung và bổ sung log raw/screenshot
+  khi cần. Chỉ bỏ nhãn bản thảo sau khi đã duyệt đầy đủ.
+\end{enumerate}
+
+\chapter{Thuật ngữ}
+
+\begin{longtable}{L{3.0cm} L{10.8cm}}
+\toprule
+\textbf{Thuật ngữ} & \textbf{Ý nghĩa} \\
+\midrule
+CI/CD & Continuous Integration / Continuous Delivery \\
+DataOps & Tự động hóa, quan sát và quản trị vòng đời pipeline dữ liệu \\
+DQ & Data Quality \\
+RCA & Root Cause Analysis \\
+RAG & Retrieval-Augmented Generation \\
+RRF & Reciprocal Rank Fusion \\
+RBAC & Role-Based Access Control \\
+MTTD & Mean Time To Detect \\
+MTTR & Mean Time To Recover/Resolve \\
+UAT & User Acceptance Testing \\
+LLM & Large Language Model \\
+SBOM & Software Bill of Materials \\
+\bottomrule
+\end{longtable}
+
+\begin{thebibliography}{99}
+\bibitem{project}
+AndyAnh174, ``DataOps Control Plane,'' mã nguồn và tài liệu dự án, 2026.\\
+\url{https://github.com/AndyAnh174/dataops-control-plane}
+
+\bibitem{agent}
+AndyAnh174, ``DataOps Agent,'' GitHub Action cho portable data pipeline, 2026.\\
+\url{https://github.com/AndyAnh174/dataops-agent}
+
+\bibitem{deployment}
+AndyAnh174, ``Báo cáo triển khai và đánh giá DataOps end-to-end,'' 15--16/09/2026.
+
+\bibitem{src-core}
+DataOps Control Plane, source local: \code{src/dataops_control_plane/api/schemas.py},
+\code{domain/models.py}, các route/service ingestion, incident, evidence và recovery;
+test tương ứng. HEAD \code{2333e24} cùng working tree tại \SnapshotDate.
+
+\bibitem{src-web}
+DataOps Control Plane, source local: \code{services/web_identity.py},
+\code{services/web_members.py}, \code{services/web_projects.py},
+\code{web/templates/} và bộ test web. Phạm vi đối chiếu: \SnapshotDate.
+
+\bibitem{src-rag}
+DataOps Control Plane, source local: \code{services/retrieval.py}, \code{services/rca_agent.py},
+\code{services/recovery_policy.py}, \code{services/elasticsearch_knowledge.py},
+test retrieval/RCA/recovery. Phạm vi đối chiếu: \SnapshotDate.
+
+\bibitem{src-ai}
+DataOps Control Plane, \emph{AI providers: embedding và RCA}, source/config cùng
+\code{docs/14-ai-providers.md} và \code{tests/test_ai_providers.py}.
+Working tree local chưa commit/rollout; đối chiếu ngày \SnapshotDate.
+
+\bibitem{local-tests}
+DataOps Control Plane, log kiểm thử local ngày 02/10/2026:
+\code{uv run pytest} -- 141 passed, 2 skipped, 120,20 giây;
+\code{uv run ruff check .}, \code{uv run ruff format --check .},
+\code{git diff --check}, hai Compose config. Ghi nhận trong phiên phát triển;
+chưa kèm transcript raw trong artifact của báo cáo.
+
+\bibitem{src-ci}
+DataOps Control Plane, \code{.github/workflows/ci.yml}, \code{Dockerfile},
+\code{compose.yaml}, \code{deploy/demo-vps/compose.yaml}, source local tại \SnapshotDate.
+
+\bibitem{skills}
+Timothy Kassis, Vinayak Agarwal, Yuhuan He, Darshil Patel và Aubrey M. Brueckner,
+\emph{Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents},
+arXiv:2609.00065, 2026. Metadata bản cập nhật ngày 02/09/2026 được đối chiếu ngày 03/10/2026.
+Được dùng như công cụ hướng dẫn soạn thảo/kiểm soát minh chứng, không phải bằng chứng
+về hiệu quả của hệ thống DataOps.\\
+\url{https://doi.org/10.48550/arXiv.2609.00065}
+
+\bibitem{fastapi}
+FastAPI, ``FastAPI Documentation.''\\
+\url{https://fastapi.tiangolo.com/}
+
+\bibitem{elastic}
+Elastic, ``Elasticsearch Reference.''\\
+\url{https://www.elastic.co/guide/en/elasticsearch/reference/current/index.html}
+
+\bibitem{langgraph}
+LangChain, ``LangGraph Documentation.''\\
+\url{https://docs.langchain.com/oss/python/langgraph/}
+
+\bibitem{ollama}
+Ollama, ``Ollama Documentation.''\\
+\url{https://docs.ollama.com/}
+\end{thebibliography}
+
+\end{document}

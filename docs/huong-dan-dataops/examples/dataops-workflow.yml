@@ -1,0 +1,19 @@
+name: DataOps Pipeline
+on:
+  push:
+    branches: [main, "demo/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dataops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: AndyAnh174/dataops-agent@v0
+        env:
+          DATAOPS_URL: ${{ secrets.DATAOPS_URL }}
+          DATAOPS_TOKEN: ${{ secrets.DATAOPS_TOKEN }}

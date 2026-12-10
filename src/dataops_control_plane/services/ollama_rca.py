@@ -18,10 +18,16 @@ class OllamaRCAClient:
         *,
         model_name: str,
         context_tokens: int = 8_192,
+        max_output_tokens: int = 1_200,
     ) -> None:
         self._client = client
         self.model_name = model_name
         self._context_tokens = context_tokens
+        self._max_output_tokens = max_output_tokens
+        self.identity = json.dumps(
+            [self.model_name, str(client.base_url), context_tokens, max_output_tokens],
+            separators=(",", ":"),
+        )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "OllamaRCAClient":
@@ -32,6 +38,7 @@ class OllamaRCAClient:
             ),
             model_name=settings.llm_model,
             context_tokens=settings.llm_context_tokens,
+            max_output_tokens=settings.llm_max_output_tokens,
         )
 
     def generate(
@@ -56,7 +63,7 @@ class OllamaRCAClient:
                     "options": {
                         "temperature": 0,
                         "num_ctx": self._context_tokens,
-                        "num_predict": 1_200,
+                        "num_predict": self._max_output_tokens,
                     },
                 },
             )

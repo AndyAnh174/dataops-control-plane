@@ -14,14 +14,18 @@ from sqlmodel import create_engine
 
 from dataops_control_plane.config import Settings
 from dataops_control_plane.services import elasticsearch_knowledge
+from dataops_control_plane.services.ai_providers import create_rca_client
 from dataops_control_plane.services.elasticsearch_knowledge import ElasticsearchKnowledgeStore
-from dataops_control_plane.services.provider_factory import create_rca_client
 
 
-@pytest.mark.parametrize("provider", ["ollama", "openai", "gemini", "deepseek"])
+@pytest.mark.parametrize(
+    "provider",
+    ["ollama", "openai", "gemini", "anthropic", "openai_compatible", "deepseek", "rules"],
+)
 def test_app_starts_with_each_supported_llm_provider(monkeypatch, provider) -> None:
     """Catches a provider switch that crashes app import or bypasses the factory."""
     monkeypatch.setenv("DATAOPS_LLM_PROVIDER", provider)
+    monkeypatch.setenv("DATAOPS_LLM_API_KEY", "test-key")
     monkeypatch.setenv("DATAOPS_EMBEDDING_PROVIDER", "ollama")
     monkeypatch.setenv("DATAOPS_LLM_URL", "https://llm.example.test/v1")
     monkeypatch.setenv("DATAOPS_LLM_MODEL", "test-model")
@@ -38,7 +42,7 @@ def test_app_starts_with_each_supported_llm_provider(monkeypatch, provider) -> N
     assert response.json() == {"status": "ok", "service": "dataops-control-plane"}
 
 
-def test_openai_factory_sends_completion_to_configured_endpoint(monkeypatch) -> None:
+def test_openai_factory_sends_completion_to_configured_endpoint() -> None:
     """Catches an installed OpenAI adapter that cannot be selected by the factory."""
 
     def respond(request):
@@ -62,18 +66,14 @@ def test_openai_factory_sends_completion_to_configured_endpoint(monkeypatch) -> 
             },
         )
 
-    original_client = httpx.Client
-    transport = httpx.MockTransport(respond)
-    monkeypatch.setattr(
-        httpx, "Client", lambda **kwargs: original_client(transport=transport, **kwargs)
-    )
     client = create_rca_client(
         Settings(
             llm_provider="openai",
             llm_url="https://llm.example.test/v1",
             llm_model="configured-openai-model",
             llm_api_key="test-openai-key",
-        )
+        ),
+        transport=httpx.MockTransport(respond),
     )
     try:
         result = client.generate(
@@ -109,7 +109,7 @@ def storage_requests(monkeypatch):
 def test_gemini_store_mapping_matches_selected_embedding_dimensions(storage_requests) -> None:
     """Catches 768-dimensional Gemini vectors being indexed into a 1024-dimension mapping."""
     store = ElasticsearchKnowledgeStore.from_settings(
-        Settings(embedding_provider="gemini", gemini_embedding_dimensions=768)
+        Settings(embedding_provider="gemini", gemini_api_key="k", gemini_embedding_dimensions=768)
     )
     store.ensure_resources()
     mapping = storage_requests["templates"][0]["template"]["mappings"]
@@ -127,10 +127,9 @@ def test_gemini_store_mapping_matches_selected_embedding_dimensions(storage_requ
 )
 def test_embedding_profile_changes_use_separate_storage_resources(storage_requests, change) -> None:
     """Catches mixing vectors from different model spaces, even with equal dimensions."""
-    first = Settings(embedding_provider="gemini", gemini_embedding_dimensions=1024)
-    second = Settings(
-        **{"embedding_provider": "gemini", "gemini_embedding_dimensions": 1024, **change}
-    )
+    gemini = {"embedding_provider": "gemini", "gemini_api_key": "k"}
+    first = Settings(**gemini, gemini_embedding_dimensions=1024)
+    second = Settings(**{**gemini, "gemini_embedding_dimensions": 1024, **change})
     ElasticsearchKnowledgeStore.from_settings(first).ensure_resources()
     ElasticsearchKnowledgeStore.from_settings(second).ensure_resources()
     indexes = [item["index"] for item in storage_requests["indices"]]
@@ -158,34 +157,58 @@ def test_existing_ollama_bge_installation_keeps_legacy_index(storage_requests) -
     assert storage_requests["aliases"][0]["actions"][0]["add"]["alias"] == "knowledge-dataops"
 
 
-@pytest.mark.parametrize("compose_file", ["compose.yaml", "deploy/demo-vps/compose.yaml"])
-def test_compose_forwards_provider_settings_to_the_api_container(tmp_path, compose_file) -> None:
+GENERIC_PROVIDER_SETTINGS = {
+    "DATAOPS_LLM_PROVIDER": "openai",
+    "DATAOPS_LLM_URL": "https://llm.example.test/v1",
+    "DATAOPS_LLM_MODEL": "test-llm",
+    "DATAOPS_LLM_API_KEY": "fake-openai-key",
+    "DATAOPS_EMBEDDING_PROVIDER": "gemini",
+    "DATAOPS_EMBEDDING_MODEL": "test-embedding",
+    "DATAOPS_EMBEDDING_API_KEY": "fake-embedding-key",
+}
+LEGACY_PROVIDER_SETTINGS = {
+    "DATAOPS_GEMINI_API_KEY": "fake-gemini-key",
+    "DATAOPS_GEMINI_BASE_URL": "https://gemini.example.test",
+    "DATAOPS_GEMINI_LLM_MODEL": "test-gemini-llm",
+    "DATAOPS_GEMINI_EMBEDDING_MODEL": "test-gemini-embedding",
+    "DATAOPS_GEMINI_EMBEDDING_DIMENSIONS": "768",
+    "DATAOPS_DEEPSEEK_API_KEY": "fake-deepseek-key",
+    "DATAOPS_DEEPSEEK_BASE_URL": "https://deepseek.example.test",
+    "DATAOPS_DEEPSEEK_LLM_MODEL": "test-deepseek-llm",
+}
+
+
+@pytest.mark.parametrize(
+    ("compose_file", "service", "expected"),
+    [
+        ("compose.yaml", "api", GENERIC_PROVIDER_SETTINGS),
+        ("compose.release.yaml", "platform", GENERIC_PROVIDER_SETTINGS),
+        (
+            "deploy/demo-vps/compose.yaml",
+            "api",
+            {**GENERIC_PROVIDER_SETTINGS, **LEGACY_PROVIDER_SETTINGS},
+        ),
+    ],
+)
+def test_compose_forwards_provider_settings_to_the_api_container(
+    tmp_path, compose_file, service, expected
+) -> None:
     """Catches cloud selectors/keys existing in host env but missing inside the API container."""
     docker = shutil.which("docker")
     if docker is None:
         pytest.skip("Docker Compose CLI is needed for the configuration contract test")
-    version = subprocess.run(
-        [docker, "compose", "version"], capture_output=True, text=True, check=False
-    )
+    try:
+        version = subprocess.run(
+            [docker, "compose", "version"], capture_output=True, text=True, timeout=30
+        )
+    except subprocess.TimeoutExpired:
+        pytest.skip("Docker Compose CLI does not answer")
     if version.returncode:
         pytest.skip("Docker Compose plugin is not installed")
 
     root = Path(__file__).resolve().parents[1]
     env_file = tmp_path / "empty.env"
     env_file.write_text("", encoding="utf-8")
-    expected = {
-        "DATAOPS_LLM_PROVIDER": "openai",
-        "DATAOPS_LLM_API_KEY": "fake-openai-key",
-        "DATAOPS_EMBEDDING_PROVIDER": "gemini",
-        "DATAOPS_GEMINI_API_KEY": "fake-gemini-key",
-        "DATAOPS_GEMINI_BASE_URL": "https://gemini.example.test",
-        "DATAOPS_GEMINI_LLM_MODEL": "test-gemini-llm",
-        "DATAOPS_GEMINI_EMBEDDING_MODEL": "test-gemini-embedding",
-        "DATAOPS_GEMINI_EMBEDDING_DIMENSIONS": "768",
-        "DATAOPS_DEEPSEEK_API_KEY": "fake-deepseek-key",
-        "DATAOPS_DEEPSEEK_BASE_URL": "https://deepseek.example.test",
-        "DATAOPS_DEEPSEEK_LLM_MODEL": "test-deepseek-llm",
-    }
     env = {key: value for key, value in os.environ.items() if not key.startswith("DATAOPS_")}
     env.update(
         expected,
@@ -211,7 +234,8 @@ def test_compose_forwards_provider_settings_to_the_api_container(tmp_path, compo
         capture_output=True,
         text=True,
         check=True,
+        timeout=60,
     )
-    actual = json.loads(result.stdout)["services"]["api"]["environment"]
+    actual = json.loads(result.stdout)["services"][service]["environment"]
     for key, value in expected.items():
         assert actual.get(key) == value, f"{key} is not forwarded by {compose_file}"

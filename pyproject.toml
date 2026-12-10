@@ -16,6 +16,7 @@ dependencies = [
   "langgraph>=1,<2",
   "psycopg[binary]>=3.2,<4",
   "pydantic-settings>=2.7,<3",
+  "scikit-learn>=1.6,<2",
   "sqlmodel>=0.0.22,<0.1",
   "uvicorn[standard]>=0.34,<1",
 ]
@@ -37,7 +38,7 @@ packages = ["src/dataops_control_plane"]
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 
 [tool.ruff]
 line-length = 100

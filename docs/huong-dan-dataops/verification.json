@@ -1,0 +1,9 @@
+{
+  "pages": 23,
+  "screenshots": 10,
+  "bytes": 540870,
+  "sha256": "8009f2432654b261ef06cd6400ae65dc6aef882afc8d9141ee3a7cdcdb84b8df",
+  "font_text_check": "PASS",
+  "real_model_calls": 0,
+  "real_ai_status": "NOT_VERIFIED; public and LAN preflight timed out"
+}

@@ -1,8 +1,11 @@
 # 9. Hybrid Retrieval M4
 
 M4 cung cấp lớp truy xuất cho Agent nhưng chưa gọi LLM. Control Plane gửi văn bản đã
-redact tới Ollama `bge-m3:567m`, lưu vector 1024 chiều cùng tài liệu đã kiểm duyệt trong
+redact tới embedding provider cấu hình (mặc định Ollama `bge-m3:567m`), lưu vector cùng tài liệu đã kiểm duyệt trong
 Elasticsearch, chạy BM25 và approximate kNN rồi hợp nhất kết quả bằng RRF.
+
+Ollama, OpenAI, Gemini, Voyage và OpenAI-compatible được chọn độc lập với LLM RCA.
+Xem [cấu hình provider AI](14-ai-providers.md) để đổi provider/model/dimension và nạp lại knowledge.
 
 ## 9.1 Phạm vi dữ liệu
 
@@ -25,8 +28,8 @@ embedding, không bị xóa khỏi tài liệu lưu trữ.
 ```text
 validated request
 → redact secret
-→ POST Ollama /api/embed (truncate=false)
-→ validate đúng 1024 số hữu hạn
+→ embedding adapter: document khi index, query khi search
+→ validate đúng dimension cấu hình và số hữu hạn
 → BM25 query + metadata filter
 → kNN cosine query + cùng metadata filter
 → application-layer RRF
@@ -44,13 +47,14 @@ so sánh trực tiếp `_score` của BM25 với cosine score. Mỗi nhánh lấ
 - `POST /api/v1/incidents/{incident_id}/index-knowledge`: gộp evidence hiện có thành
   một `INCIDENT_SUMMARY` có citation rồi index.
 
-Ba endpoint đều yêu cầu Bearer token nếu `DATAOPS_AGENT_TOKEN` được cấu hình. Khi Ollama
+Ba endpoint đều yêu cầu Bearer token nếu `DATAOPS_AGENT_TOKEN` được cấu hình. Khi embedding provider
 hoặc Elasticsearch lỗi, API trả `503` có thông báo giới hạn; incident và evidence trong
 PostgreSQL không bị mất.
 
 ## 9.4 Cấu hình
 
 ```env
+DATAOPS_EMBEDDING_PROVIDER=ollama
 DATAOPS_EMBEDDING_URL=http://192.168.1.80:11434
 DATAOPS_EMBEDDING_MODEL=bge-m3:567m
 DATAOPS_EMBEDDING_DIMENSIONS=1024

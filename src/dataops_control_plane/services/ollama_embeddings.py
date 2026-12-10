@@ -1,3 +1,4 @@
+import json
 import math
 from collections.abc import Sequence
 
@@ -18,6 +19,10 @@ class OllamaEmbeddingProvider:
         self._client = client
         self.model_name = model_name
         self.dimensions = dimensions
+        self.identity = json.dumps(
+            [self.model_name, dimensions, str(client.base_url)],
+            separators=(",", ":"),
+        )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "OllamaEmbeddingProvider":
@@ -30,7 +35,7 @@ class OllamaEmbeddingProvider:
             dimensions=settings.embedding_dimensions,
         )
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed(self, texts: Sequence[str], *, input_type: str = "document") -> list[list[float]]:
         if not texts:
             return []
         try:

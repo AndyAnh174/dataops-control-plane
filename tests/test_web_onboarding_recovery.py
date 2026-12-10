@@ -5,9 +5,15 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, create_engine
+from sqlmodel import Session, create_engine, select
 
-from dataops_control_plane.domain.models import Incident, PipelineRun, ProcessedEvent, RCAReport
+from dataops_control_plane.domain.models import (
+    Incident,
+    PipelineRun,
+    ProcessedEvent,
+    Project,
+    RCAReport,
+)
 from dataops_control_plane.main import create_app
 from dataops_control_plane.services.pipeline_logs import LogWriteResult, PipelineLogDocument
 
@@ -148,6 +154,9 @@ def _seed_validated_incident(client: TestClient) -> None:
         created_at=timestamp,
     )
     with Session(client.app.state.engine) as session:
+        run.project_id = session.exec(
+            select(Project.id).where(Project.project_ref == run.project_ref)
+        ).first()
         session.add(run)
         session.flush()
         session.add(event)

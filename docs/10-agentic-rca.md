@@ -1,8 +1,12 @@
 # 10. Agentic RCA M5
 
 M5 nối Evidence Collector và Hybrid Retrieval vào một LangGraph có giới hạn để sinh RCA
-có cấu trúc. Model là `gemma4:e2b` qua Ollama; model không có credential provider và
+có cấu trúc. Mặc định `gemma4:e2b` qua Ollama; cũng có adapter OpenAI, Gemini, Anthropic
+và OpenAI-compatible. Model không có credential CI/recovery provider và
 không được thực thi recovery.
+
+LLM và embedding chọn độc lập; [cấu hình nhiều provider AI](14-ai-providers.md)
+mô tả environment, API keys và structured schema của từng adapter.
 
 ## 10.1 Graph và trạng thái
 
@@ -22,7 +26,7 @@ START
   log, Data Quality report hoặc commit diff. Thiếu thì dừng trước retrieval/LLM.
 - `retrieve`: tìm tối đa 5 runbook/incident cũ/postmortem/code chunk cùng project,
   provider và incident type; loại chính incident đang phân tích.
-- `generate`: đúng một `POST /api/chat`, `stream=false`, `think=false`, temperature 0,
+- `generate`: đúng một request tới LLM provider. Với Ollama: `POST /api/chat`, `stream=false`, `think=false`, temperature 0,
   `num_ctx=8192`, `num_predict=1200` và JSON Schema. Tắt thinking để ngân sách output
   dành cho JSON cuối cùng thay vì reasoning trace không được lưu.
 - `validate`: Pydantic schema, citation allowlist, knowledge ID allowlist và human-approval
@@ -57,7 +61,9 @@ mọi ID nằm trong allowlist do Control Plane tạo, không phải allowlist d
 
 ## 10.4 Idempotency
 
-Input checksum gồm identity/version của run và checksum/citation của evidence. Unique key:
+Input checksum gồm identity/version của run, checksum/citation của evidence và embedding identity
+(provider/model/dimension/endpoint) cùng LLM identity (endpoint và cấu hình generation).
+Đổi provider/endpoint tạo input checksum mới. Unique key:
 
 ```text
 (incident_id, input_checksum, model_name, prompt_version)
@@ -79,12 +85,13 @@ Failure contract:
 
 - `409`: thiếu direct evidence.
 - `422`: model output sai schema/citation/knowledge/approval rule.
-- `503`: Ollama, embedding hoặc Elasticsearch tạm unavailable.
+- `503`: LLM provider, embedding hoặc Elasticsearch tạm unavailable.
 - Không trường hợp nào trên tạo partial RCA report.
 
 ## 10.6 Cấu hình
 
 ```env
+DATAOPS_LLM_PROVIDER=ollama
 DATAOPS_LLM_URL=http://192.168.1.80:11434
 DATAOPS_LLM_MODEL=gemma4:e2b
 DATAOPS_LLM_TIMEOUT_SECONDS=300
@@ -93,5 +100,6 @@ DATAOPS_RCA_PROMPT_VERSION=rca-v1
 DATAOPS_RCA_CONTEXT_MAX_CHARS=16000
 ```
 
-Không cần LangSmith hoặc API key cloud. LangGraph chỉ điều phối state machine nội bộ;
+Khi dùng Ollama không cần LangSmith hoặc API key cloud. LangGraph điều phối state machine nội bộ;
+cloud provider dùng API key riêng cho inference, không nhận GitHub recovery credential.
 Ollama và Elasticsearch tiếp tục nằm trên private network.

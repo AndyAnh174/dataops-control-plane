@@ -337,3 +337,36 @@ def test_run_page_shows_correlated_logs_without_exposing_elasticsearch(
     assert "web-log-run" in page.text
     assert "Schema validation failed for customer_id" in page.text
     assert "data-quality" in page.text
+
+
+@pytest.mark.parametrize(
+    ("provider", "workflow", "credentials_step"),
+    [
+        ("jenkins", "Jenkinsfile", "Add Jenkins credentials"),
+        ("gitlab", ".gitlab-ci.yml", "Add CI/CD variables"),
+    ],
+)
+def test_agent_setup_uses_the_cli_served_by_the_platform(
+    client: TestClient, provider: str, workflow: str, credentials_step: str
+) -> None:
+    """Catches setup pages that point a CI at a client file the project does not have."""
+    auth = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "email": "owner@example.com",
+            "password": "correct horse battery staple",
+            "workspace_name": "CI workspace",
+        },
+    ).json()
+    project = client.post(
+        f"/api/v1/workspaces/{auth['workspaces'][0]['id']}/projects",
+        json={"name": "Catalog", "provider": provider, "project_ref": "acme/catalog"},
+    ).json()
+
+    page = client.get(f"/app/projects/{project['id']}/agent-setup").text
+
+    assert credentials_step in page
+    assert workflow in page
+    assert "https://testserver/agent/dataops-cli.py" in page
+    assert "report dq.json --gate" in page
+    assert "dataops_client" not in page

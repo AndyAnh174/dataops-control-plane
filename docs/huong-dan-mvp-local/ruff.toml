@@ -1,0 +1,5 @@
+extend = "../../pyproject.toml"
+
+[lint]
+# Preserve copyable commands and human-readable prose in the PDF source.
+ignore = ["E501"]

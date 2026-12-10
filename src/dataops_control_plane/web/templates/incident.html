@@ -1,21 +1,60 @@
 {% extends "base.html" %}
 {% from "_components.html" import icon, status_badge, timestamp %}
-{% block breadcrumbs %}<a href="/app">Projects</a>{{ icon("chevron", 13) }}<a href="/app/projects/{{ project.id }}">{{ project.name }}</a>{{ icon("chevron", 13) }}<span aria-current="page">Incident</span>{% endblock %}
+{% block breadcrumbs %}<a href="/app">Projects</a>{{ icon("chevron", 13) }}<a href="/app/projects/{{ project.id }}">{{ project.name }}</a>{{ icon("chevron", 13) }}<a href="/app/incidents">Incidents</a>{{ icon("chevron", 13) }}<span aria-current="page">Incident</span>{% endblock %}
 {% block content %}
 <a class="back-link" href="/app/runs/{{ run.id }}">{{ icon("back", 15) }} Run #{{ run.external_run_id }}</a>
 <section class="page-header"><div><div class="heading-with-icon"><h1>Incident</h1>{{ status_badge(incident.status) }}</div><p class="mono incident-id">{{ incident.id }}</p></div><a class="button button-secondary" href="/app/runs/{{ run.id }}">{{ icon("terminal", 16) }} View run logs</a></section>
 <dl class="metadata-strip"><div><dt>Project</dt><dd>{{ project.name }}</dd></div><div><dt>Failed stage</dt><dd class="mono">{{ run.failed_stage or "—" }}</dd></div><div><dt>Branch / commit</dt><dd>{{ run.branch }} <code>{{ run.commit_sha[:10] }}</code></dd></div><div><dt>Updated</dt><dd>{{ timestamp(incident.updated_at) }}</dd></div></dl>
+
+<section class="panel automation-banner" id="automation-control" data-incident-id="{{ incident.id }}"{% if auto_refresh %} data-auto-refresh="{{ auto_refresh }}"{% endif %}>
+  <div class="automation-steps" aria-label="Automation progress">
+    {% set stage = job.stage if job else "" %}
+    {% set order = ["EVIDENCE", "INDEX", "ANALYZE", "POLICY", "EXECUTE", "DONE"] %}
+    {% set position = order.index(stage) if stage in order else -1 %}
+    {% for step, label in [("EVIDENCE", "Evidence"), ("ANALYZE", "AI RCA"), ("POLICY", "Policy"), ("EXECUTE", "Recovery"), ("VERIFY", "Verification")] %}
+      {% if step == "VERIFY" %}{% set done = incident.status == "RESOLVED" %}{% set active = incident.status == "RECOVERING" %}
+      {% else %}{% set index = order.index(step) %}{% set done = position > index or (step == "EXECUTE" and attempt is not none) %}{% set active = position == index and job and job.status == "RUNNING" %}{% endif %}
+      <span class="automation-step {% if done %}is-done{% elif active %}is-active{% endif %}">{{ icon("check" if done else "clock", 14) }} {{ label }}</span>
+    {% endfor %}
+  </div>
+  <div class="automation-meta">
+    {% if job %}<span>Automation {{ status_badge(job.status) }}</span><span class="muted">Attempt {{ job.attempts }}/{{ job.max_attempts }} · {{ job.trigger|replace('_', ' ') }}</span>{% else %}<span class="muted">No automation run yet</span>{% endif %}
+    {% if auto_refresh %}<span class="muted">Refreshing every {{ auto_refresh }}s</span>{% endif %}
+    {% if can_operate and incident.status not in ["RESOLVED", "RECOVERING"] and not (job and job.status == "RUNNING") %}<button class="button button-secondary button-small" type="button" data-run-automation>{{ icon("activity", 14) }} {% if job and job.status == "QUEUED" %}Run now{% elif job %}Re-run analysis{% else %}Run analysis{% endif %}</button>{% endif %}
+  </div>
+  {% if job and job.last_error %}<p class="alert alert-warning">{{ job.last_error }}</p>{% endif %}
+  <p class="form-error" role="alert" hidden></p>
+</section>
+
 <div class="incident-layout"><div>
   <section class="workspace-section"><div class="section-heading"><h2>Root cause analysis</h2>{% if report %}{{ status_badge(report.analysis_status) }}{% endif %}</div>
     <article class="panel detail-card">{% if report %}<div class="analysis-meta"><span class="neutral-badge">{{ report.incident_type }}</span><span class="muted">Model confidence {{ "%.0f"|format(report.confidence * 100) }}%</span></div><h3 class="root-cause">{{ report.root_cause }}</h3><div class="recommendation"><span class="overline">Recommended action</span><h3>{{ report.recommended_action.get("type") }}</h3><p>{{ report.recommended_action.get("rationale") }}</p></div>
-    {% else %}<div class="empty-state">{{ icon("search", 26) }}<h3>No validated RCA report yet</h3><p>Evidence collection and analysis must complete before a recovery plan can be evaluated.</p></div>{% endif %}</article>
+      {% if report.evidence_claims %}<div class="claim-list"><span class="overline">Cited evidence</span><ul>{% for claim in report.evidence_claims %}<li><a class="mono" href="#{{ claim.get('citation_id') }}">{{ claim.get("citation_id") }}</a> {{ claim.get("claim") }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if report.missing_information %}<div class="claim-list"><span class="overline">Missing information</span><ul>{% for item in report.missing_information %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+      <p class="analysis-footer muted">{{ report.model_name }} · prompt {{ report.prompt_version }} · {{ report.prompt_tokens + report.completion_tokens }} tokens · {{ "%.1f"|format(report.duration_ms / 1000) }}s · {{ report.graph_trace|join(" → ") }}</p>
+    {% else %}<div class="empty-state">{{ icon("search", 26) }}<h3>No validated RCA report yet</h3><p>{% if job and job.status in ["QUEUED", "RUNNING"] %}The automation is collecting evidence and analysing this incident.{% else %}Run the analysis to collect evidence and produce a root cause.{% endif %}</p></div>{% endif %}</article>
   </section>
+
+  {% if anomaly %}
+  <section class="workspace-section"><div class="section-heading"><h2>Data anomaly score</h2>{% if anomaly.payload.is_anomaly %}<span class="status status-failed"><span class="status-dot" aria-hidden="true"></span>Anomalous</span>{% else %}<span class="status status-success"><span class="status-dot" aria-hidden="true"></span>Normal</span>{% endif %}</div>
+    <article class="panel detail-card"><dl class="recovery-facts"><div><dt>Isolation Forest</dt><dd class="mono">{{ "%.3f"|format(anomaly.payload.score) }} (threshold {{ "%.3f"|format(anomaly.payload.threshold) }})</dd></div><div><dt>Max robust z</dt><dd class="mono">{{ "%.1f"|format(anomaly.payload.get("max_robust_z", 0)) }} (threshold {{ "%.1f"|format(anomaly.payload.get("z_threshold", 0)) }})</dd></div><div><dt>Triggered by</dt><dd>{{ anomaly.payload.get("triggered_by", [])|join(", ") or "—" }}</dd></div><div><dt>Model</dt><dd class="mono">{{ anomaly.payload.model_version }}</dd></div></dl>
+      <table class="compact-table"><caption class="sr-only">Features furthest from normal</caption><thead><tr><th scope="col">Feature</th><th scope="col">Observed</th><th scope="col">Typical</th><th scope="col">Robust z</th></tr></thead><tbody>{% for item in anomaly.payload.contributions %}<tr><td class="mono">{{ item.feature }}</td><td>{{ item.value }}</td><td>{{ item.typical }}</td><td>{{ item.robust_z }}</td></tr>{% endfor %}</tbody></table>
+    </article>
+  </section>
+  {% endif %}
+
   <section class="workspace-section" id="recovery-control" data-incident-id="{{ incident.id }}" data-plan-id="{{ plan.id if plan else '' }}">
-    <div class="section-heading"><h2>Recovery plan</h2>{% if report and not plan %}<button class="button button-primary" type="button" data-incident-action="create-plan">Evaluate policy</button>{% endif %}</div><p class="form-error" role="alert" hidden></p>
+    <div class="section-heading"><h2>Recovery plan</h2>{% if can_operate and report and not plan %}<button class="button button-primary" type="button" data-incident-action="create-plan">Evaluate policy</button>{% endif %}</div><p class="form-error" role="alert" hidden></p>
     <article class="panel detail-card">{% if plan %}<dl class="recovery-facts"><div><dt>Action</dt><dd class="mono">{{ plan.action_type }}</dd></div><div><dt>Risk</dt><dd>{{ plan.risk_level|title }}</dd></div><div><dt>Policy</dt><dd>{{ status_badge(plan.policy_decision) }}</dd></div><div><dt>Approval</dt><dd>{{ status_badge(plan.approval_status) }}</dd></div></dl><ul class="reason-list">{% for reason in plan.decision_reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
-      <div class="action-row">{% if plan.approval_status == "PENDING" %}<button class="button button-primary" type="button" data-incident-action="approve">{{ icon("check", 16) }} Approve plan</button><button class="button button-danger" type="button" data-incident-action="reject">Reject plan</button>{% elif plan.approval_status in ["APPROVED", "NOT_REQUIRED"] and plan.policy_decision != "DENIED" and not attempt %}<button class="button button-primary" type="button" data-incident-action="execute">Execute recovery {{ icon("arrow", 16) }}</button>{% endif %}</div>
+      {% if can_operate %}<div class="action-row">{% if plan.approval_status == "PENDING" %}<button class="button button-primary" type="button" data-incident-action="approve">{{ icon("check", 16) }} Approve plan</button><button class="button button-danger" type="button" data-incident-action="reject">Reject plan</button>{% elif plan.approval_status in ["APPROVED", "NOT_REQUIRED"] and plan.policy_decision != "DENIED" and not attempt %}<button class="button button-primary" type="button" data-incident-action="execute">Execute recovery {{ icon("arrow", 16) }}</button>{% endif %}</div>{% endif %}
     {% else %}<p class="muted">No recovery plan has been evaluated.</p>{% endif %}</article>
-    {% if attempt %}<article class="panel detail-card"><div class="section-heading"><h3>Recovery attempt</h3>{{ status_badge(attempt.status) }}</div><p>Verification: <strong>{{ attempt.verification_status or "Waiting" }}</strong></p>{% if attempt.external_reference %}<code class="break-word">{{ attempt.external_reference }}</code>{% endif %}</article>{% endif %}
+    {% if attempt %}<article class="panel detail-card"><div class="section-heading"><h3>Recovery attempt</h3>{{ status_badge(attempt.status) }}</div><p>Verification: <strong>{{ attempt.verification_status or "Waiting for the provider to re-run the tests" }}</strong></p>{% if attempt.external_reference %}<code class="break-word">{{ attempt.external_reference }}</code>{% endif %}</article>{% endif %}
+  </section>
+
+  <section class="workspace-section"><div class="section-heading"><h2>Evidence</h2><span class="neutral-badge">{{ evidence|length }} items</span></div>
+    <div class="panel evidence-panel">{% for item in evidence %}
+      <details class="evidence-item" id="{{ item.citation_id }}"><summary><span class="neutral-badge">{{ item.evidence_type|replace('_', ' ') }}</span><span class="mono evidence-id">{{ item.citation_id[:16] }}…</span><span class="muted evidence-source">{{ item.source_uri }}</span></summary><pre>{{ item.excerpt }}</pre></details>
+    {% else %}<p class="muted evidence-empty">No evidence collected yet.</p>{% endfor %}</div>
   </section>
 </div><aside class="audit-column"><section class="workspace-section"><div class="section-heading"><h2>Activity</h2><span class="neutral-badge">Audit trail</span></div><div class="panel audit-panel">
   {% for event in audit_events %}<article class="timeline-event"><span class="timeline-marker" aria-hidden="true">{{ icon("clock", 14) }}</span><div><strong>{{ event.event_type }}</strong><p>{{ event.actor }}</p><small>{{ timestamp(event.created_at) }}</small></div></article>{% else %}<p class="muted">No recovery events recorded.</p>{% endfor %}

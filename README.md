@@ -1,6 +1,18 @@
-# Nền tảng DataOps đa nền tảng tích hợp AI Agent
+# Nền tảng DataOps tự động hóa tích hợp AI Agent
 
-> Tên đề tài dự kiến: **Xây dựng nền tảng DataOps đa nền tảng tích hợp AI Agent và Hybrid RAG để phân tích, phục hồi sự cố pipeline dữ liệu**.
+> Tên đề tài: **Xây dựng nền tảng DataOps tự động hóa tích hợp AI Agent cho kiểm thử, CI/CD và tự phục hồi pipeline dữ liệu**.
+
+Ba trụ cột, nối thành một vòng khép kín:
+
+```text
+[CI/CD] build/deploy ─► [Kiểm thử] test code · test dữ liệu (luật + mô hình bất thường) · smoke test
+        ─► fail ─► incident ─► bằng chứng ─► AI Agent RCA ─► Policy 3 mức
+        ─► [Tự phục hồi] RETRY / QUARANTINE (tự động) · ROLLBACK (người duyệt)
+        ─► [Kiểm thử lại] verification ─► RESOLVED hoặc chuyển cho người
+```
+
+Thiết kế chi tiết của vòng tự động hóa, phần ML và tích hợp Jenkins/banthuocsi.vn:
+[docs/16-automation-ml-jenkins.md](docs/16-automation-ml-jenkins.md).
 
 Đây là một **DataOps control plane** độc lập với công cụ CI/CD. Hệ thống kết nối với GitHub Actions, GitLab CI, Jenkins và Kubernetes thông qua các provider adapter; theo dõi vòng đời pipeline dữ liệu; thu thập log, Data Quality report và thông tin phiên bản; sau đó hỗ trợ phát hiện, phân tích nguyên nhân và phục hồi sự cố an toàn.
 
@@ -16,8 +28,9 @@ Sản phẩm gồm hai phần độc lập:
 
 ## Mục tiêu
 
-- Chuẩn hóa cách theo dõi pipeline giữa nhiều nền tảng CI/CD.
-- Tự động thu thập bằng chứng khi pipeline dữ liệu gặp lỗi.
+- Chuẩn hóa cách theo dõi pipeline giữa các nền tảng CI/CD (GitHub Actions, Jenkins).
+- Kiểm thử dữ liệu hai lớp: luật cố định và mô hình phát hiện bất thường (Isolation Forest + robust z).
+- Tự động thu thập bằng chứng và phân tích ngay khi kiểm thử thất bại.
 - Dùng Agentic Hybrid RAG để hỗ trợ phân tích nguyên nhân gốc (RCA).
 - Đề xuất hoặc thực hiện có kiểm soát các hành động `RETRY`, `QUARANTINE`, `ROLLBACK` và `CREATE_PR`.
 - Xác minh lại pipeline và chất lượng dữ liệu sau khi phục hồi.
@@ -44,7 +57,7 @@ flowchart LR
     CORE --> OBS[(Elasticsearch)]
     CORE --> EVIDENCE[Evidence Collector]
     EVIDENCE --> RAG[Hybrid RAG]
-    RAG --> AGENT[LangGraph + Ollama]
+    RAG --> AGENT[LangGraph + LLM provider]
     AGENT --> POLICY[Policy Engine]
     POLICY --> EXECUTOR[Recovery Executor]
     EXECUTOR --> ADAPTER[Provider Adapters]
@@ -80,7 +93,8 @@ Push code
 | Data Quality | Great Expectations |
 | Anomaly detection | Scikit-learn, Isolation Forest |
 | Search và log | Elasticsearch Data Stream, Kibana; Logstash/Elastic Agent tùy chọn |
-| Agent và LLM | LangGraph, Ollama |
+| Agent và LLM | LangGraph; Ollama, OpenAI, Gemini, Anthropic, OpenAI-compatible |
+| Embedding | Ollama/BGE-M3, OpenAI, Gemini, Voyage, OpenAI-compatible |
 | Metrics | Prometheus, Grafana |
 | Container và runtime | Docker Compose; K3s/Kubernetes là hướng mở rộng |
 | CI/CD đầu tiên | GitHub Actions |
@@ -104,6 +118,9 @@ dependency bắt buộc của bản self-hosted đầu tiên.
 - [Agentic RCA M5](docs/10-agentic-rca.md)
 - [Policy Engine và Recovery M6](docs/11-policy-and-recovery.md)
 - [Web Platform, onboarding và phân phối self-hosted](docs/12-web-platform-and-onboarding.md)
+- [Cấu hình LLM và embedding nhiều provider](docs/14-ai-providers.md)
+- [Tự động hóa, kiểm thử dữ liệu bằng ML và Jenkins](docs/16-automation-ml-jenkins.md)
+- [Cài đặt từ image và gắn vào một dự án khác](docs/17-install-and-integrate.md)
 
 ## Trạng thái
 
@@ -124,7 +141,7 @@ Dự án đang ở giai đoạn **triển khai MVP**. Quyết định hiện t�
 |---|---|
 | GitHub DataOps Agent và `dataops.yaml` | Đã có |
 | Event/log/report ingestion, incident và evidence | Đã có |
-| Hybrid Retrieval và Agentic RCA qua Ollama | Đã có |
+| Hybrid Retrieval và Agentic RCA | Adapter Ollama, OpenAI, Gemini, Voyage embedding, Anthropic LLM và OpenAI-compatible; cloud đã có contract test |
 | Policy, approval, recovery và verification callback | Đã có |
 | User, session, workspace, role, project và token theo integration | Đã có M7, gồm quản lý thành viên bởi OWNER |
 | Web UI FastAPI + HTML/CSS/JavaScript | Đã có setup, dashboard, project, run, incident và recovery control |
@@ -319,10 +336,29 @@ Content-Type: application/json
 }
 ```
 
-Mọi nội dung được redact trước khi gửi tới Ollama. Elasticsearch lưu tài liệu và vector
-trong `knowledge-dataops-v1`, truy cập qua alias `knowledge-dataops`; embedding không
+Mọi nội dung được redact trước khi gửi tới embedding provider. Elasticsearch lưu tài liệu và vector
+trong index riêng theo provider/model/dimension; Ollama BGE-M3 mặc định giữ `knowledge-dataops-v1`
+và alias `knowledge-dataops`. Embedding không
 được trả trong API. Chi tiết contract và cách kiểm thử ở
 [docs/09-hybrid-retrieval.md](docs/09-hybrid-retrieval.md).
+
+LLM và embedding chọn độc lập bằng `DATAOPS_LLM_PROVIDER` và `DATAOPS_EMBEDDING_PROVIDER`,
+kèm model, base URL và API key riêng. Ví dụ dùng Gemini cho RCA, Voyage cho embedding:
+
+```env
+DATAOPS_LLM_PROVIDER=gemini
+DATAOPS_LLM_URL=https://generativelanguage.googleapis.com/v1beta
+DATAOPS_LLM_MODEL=gemini-3.8-flash
+DATAOPS_LLM_API_KEY=replace-with-gemini-key
+DATAOPS_EMBEDDING_PROVIDER=voyage
+DATAOPS_EMBEDDING_URL=https://api.voyageai.com/v1
+DATAOPS_EMBEDDING_MODEL=voyage-4-lite
+DATAOPS_EMBEDDING_API_KEY=replace-with-voyage-key
+DATAOPS_EMBEDDING_DIMENSIONS=1024
+```
+
+Khi đổi embedding, nạp lại knowledge vào index mới; index cũ được giữ. Chi tiết provider,
+structured output, compatible gateway và Docker ở [docs/14-ai-providers.md](docs/14-ai-providers.md).
 
 ### Agentic RCA API
 
@@ -417,6 +453,21 @@ Chạy integration test thật với Elasticsearch local:
 $env:DATAOPS_TEST_ELASTICSEARCH_URL = "http://127.0.0.1:9201"
 uv run pytest tests/test_elasticsearch_logs.py tests/test_elasticsearch_knowledge.py
 ```
+
+## Dùng cho dự án của bạn (cài từ image)
+
+Không cần mã nguồn. Tải `compose.release.yaml` và `.env.release.example`, đặt mật khẩu Postgres,
+rồi chạy:
+
+```bash
+docker compose -f compose.release.yaml up -d      # http://localhost:8000
+```
+
+Mặc định chạy offline: RCA bằng bộ luật, không cần LLM. Trong CI của dự án chỉ cần
+`dataops-cli`, một file Python chuẩn do Platform phát tại `/agent/dataops-cli.py`. Lệnh này báo
+trạng thái build, kiểm thử dữ liệu theo file cấu hình JSON và chặn batch bất thường bằng model
+riêng của project. Hướng dẫn đầy đủ cho Jenkins, GitLab, GitHub Actions, cách train model và job
+phục hồi: [docs/17-install-and-integrate.md](docs/17-install-and-integrate.md).
 
 ## Container image
 

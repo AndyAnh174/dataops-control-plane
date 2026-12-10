@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, HTTPException, Path, Request, status
 from sqlmodel import Session, select
 
 from dataops_control_plane.api.dependencies import (
@@ -10,11 +11,13 @@ from dataops_control_plane.api.dependencies import (
     LogStoreDep,
     OperatorPrincipalDep,
     RCAAgentDep,
+    SameOriginDep,
     SessionDep,
     WebReadUserDep,
     require_operator_run_access,
 )
 from dataops_control_plane.api.schemas import (
+    AutomationJobRead,
     EvidenceCollectionReceipt,
     EvidenceCollectionWarning,
     EvidenceListResponse,
@@ -32,6 +35,12 @@ from dataops_control_plane.domain.models import Evidence, Incident, PipelineRun,
 from dataops_control_plane.services.evidence import (
     collect_incident_evidence,
     list_incident_evidence,
+)
+from dataops_control_plane.services.incident_automation import (
+    claim_job,
+    enqueue_incident_automation,
+    latest_automation_job,
+    process_job,
 )
 from dataops_control_plane.services.rca_agent import (
     InsufficientEvidence,
@@ -255,6 +264,11 @@ def analyze_incident(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
     except (LLMResponseInvalid, RCAValidationError) as exc:
+        # A rejected model answer is a terminal analysis state, not "still analyzing".
+        session.rollback()
+        incident.status = "ANALYSIS_FAILED"
+        session.add(incident)
+        session.commit()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
@@ -287,6 +301,66 @@ def get_incident_rca(
     if report is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="RCA report not found")
     return _report_read(report)
+
+
+@router.get("/{incident_id}/automation")
+def get_incident_automation(
+    incident_id: Annotated[UUID, Path(description="Incident ID")],
+    principal: OperatorPrincipalDep,
+    session: SessionDep,
+) -> AutomationJobRead:
+    incident = _incident_for_operator(session, principal, incident_id)
+    job = latest_automation_job(session, incident.id)
+    if job is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No automation job")
+    return AutomationJobRead.model_validate(job)
+
+
+@router.post("/{incident_id}/automation", status_code=status.HTTP_202_ACCEPTED)
+def run_incident_automation(
+    incident_id: Annotated[UUID, Path(description="Incident ID")],
+    principal: OperatorPrincipalDep,
+    same_origin: SameOriginDep,
+    session: SessionDep,
+    request: Request,
+) -> AutomationJobRead:
+    """Queue (or, without a background worker, run now) the automation loop for an incident."""
+    incident = _incident_for_operator(session, principal, incident_id)
+    if incident.status in {"RESOLVED", "RECOVERING"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Incident is {incident.status.lower()}; automation is not needed",
+        )
+    settings = request.app.state.settings
+    job = enqueue_incident_automation(
+        session,
+        incident.id,
+        trigger="operator_request",
+        max_attempts=settings.automation_max_attempts,
+    )
+    if job.status == "QUEUED":
+        job.available_at = datetime.now(UTC)  # an operator asked for it now
+        session.add(job)
+    session.commit()
+    session.refresh(job)
+    if request.app.state.automation_worker is None:
+        claimed = claim_job(session, job.id)
+        if claimed is not None:
+            process_job(session, claimed, request.app.state.automation_context)
+        job = latest_automation_job(session, incident.id) or job
+        session.refresh(job)
+    return AutomationJobRead.model_validate(job)
+
+
+def _incident_for_operator(session: Session, principal, incident_id: UUID) -> Incident:
+    incident = session.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
+    pipeline_run = session.get(PipelineRun, incident.pipeline_run_id)
+    if pipeline_run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
+    require_operator_run_access(principal, session, pipeline_run)
+    return incident
 
 
 def _report_read(report: RCAReport) -> RCAReportRead:

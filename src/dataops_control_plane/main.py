@@ -1,11 +1,13 @@
+import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.engine import Engine
-from sqlmodel import SQLModel, create_engine
+from sqlmodel import create_engine
 from starlette.staticfiles import StaticFiles
 
 from dataops_control_plane.api.routes.events import router as events_router
@@ -21,27 +23,55 @@ from dataops_control_plane.api.routes.web_projects import router as web_projects
 from dataops_control_plane.api.routes.web_tokens import router as web_tokens_router
 from dataops_control_plane.api.routes.web_ui import router as web_ui_router
 from dataops_control_plane.config import Settings
+from dataops_control_plane.domain.migrations import upgrade_schema
+from dataops_control_plane.services.ai_providers import create_embedding_provider, create_rca_client
+from dataops_control_plane.services.anomaly_detection import (
+    AnomalyDetector,
+    AnomalyModelUnavailable,
+)
+from dataops_control_plane.services.anomaly_models import AnomalyModelRegistry
 from dataops_control_plane.services.elasticsearch_knowledge import ElasticsearchKnowledgeStore
 from dataops_control_plane.services.elasticsearch_logs import ElasticsearchPipelineLogStore
 from dataops_control_plane.services.evidence import EvidenceSource
 from dataops_control_plane.services.github_evidence import GitHubCommitEvidenceSource
 from dataops_control_plane.services.github_recovery import GitHubActionsRecoveryExecutor
+from dataops_control_plane.services.incident_automation import AutomationContext, AutomationWorker
+from dataops_control_plane.services.jenkins_recovery import JenkinsRecoveryExecutor
 from dataops_control_plane.services.pipeline_logs import PipelineLogStore
-from dataops_control_plane.services.provider_factory import (
-    create_embedding_provider,
-    create_rca_client,
-)
 from dataops_control_plane.services.rca_agent import RCAAgent
 from dataops_control_plane.services.recovery_execution import (
     DisabledRecoveryExecutor,
     RecoveryExecutor,
+    RecoveryExecutorRegistry,
 )
+from dataops_control_plane.services.recovery_policy import automation_policy
 from dataops_control_plane.services.retrieval import HybridRetriever
+from dataops_control_plane.services.webhook_recovery import WebhookRecoveryExecutor
+
+logger = logging.getLogger(__name__)
 
 
 class HealthResponse(BaseModel):
     status: str
     service: str
+
+
+def build_recovery_executor(settings: Settings) -> RecoveryExecutor:
+    """One executor per CI/CD provider; recovery is routed by the provider of the run."""
+    executors: dict[str, RecoveryExecutor] = {}
+    if (
+        settings.github_recovery_token is not None
+        and settings.github_recovery_token.get_secret_value()
+    ):
+        executors["github"] = GitHubActionsRecoveryExecutor.from_settings(settings)
+    if settings.jenkins_url and settings.jenkins_api_token is not None:
+        executors["jenkins"] = JenkinsRecoveryExecutor.from_settings(settings)
+    webhook = (
+        WebhookRecoveryExecutor.from_settings(settings) if settings.recovery_webhook_url else None
+    )
+    if not executors and webhook is None:
+        return DisabledRecoveryExecutor()
+    return RecoveryExecutorRegistry(executors, default=webhook)
 
 
 def create_app(
@@ -51,6 +81,7 @@ def create_app(
     hybrid_retriever: HybridRetriever | None = None,
     rca_agent: RCAAgent | None = None,
     recovery_executor: RecoveryExecutor | None = None,
+    anomaly_detector: AnomalyDetector | None = None,
 ) -> FastAPI:
     settings = Settings()
     database_engine = engine or create_engine(settings.database_url, pool_pre_ping=True)
@@ -72,20 +103,41 @@ def create_app(
     )
     if recovery_executor is not None:
         incident_recovery_executor = recovery_executor
-    elif (
-        settings.github_recovery_token is not None
-        and settings.github_recovery_token.get_secret_value()
-    ):
-        incident_recovery_executor = GitHubActionsRecoveryExecutor.from_settings(settings)
     else:
-        incident_recovery_executor = DisabledRecoveryExecutor()
+        incident_recovery_executor = build_recovery_executor(settings)
+    anomaly_models = AnomalyModelRegistry(default=anomaly_detector)
+    if anomaly_detector is None and settings.anomaly_model_path:
+        try:
+            anomaly_models = AnomalyModelRegistry.load(settings.anomaly_model_path)
+            logger.info("Anomaly models loaded: %s", ", ".join(anomaly_models.names) or "none")
+        except (AnomalyModelUnavailable, OSError):
+            logger.warning("Anomaly models not loaded from %s", settings.anomaly_model_path)
+    automation_context = AutomationContext(
+        log_store=pipeline_log_store,
+        evidence_sources=provider_evidence_sources,
+        retriever=knowledge_retriever,
+        rca_agent=incident_rca_agent,
+        recovery_executor=incident_recovery_executor,
+        policy=automation_policy(settings),
+    )
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        SQLModel.metadata.create_all(database_engine)
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        upgrade_schema(database_engine)
+        worker = None
+        if settings.automation_worker_enabled:
+            worker = AutomationWorker(
+                database_engine,
+                automation_context,
+                poll_seconds=settings.automation_poll_seconds,
+            )
+            worker.start()
+        app.state.automation_worker = worker
         try:
             yield
         finally:
+            if worker is not None:
+                worker.stop()
             close = getattr(pipeline_log_store, "close", None)
             if close is not None:
                 close()
@@ -107,6 +159,9 @@ def create_app(
     application.state.rca_agent = incident_rca_agent
     application.state.recovery_executor = incident_recovery_executor
     application.state.settings = settings
+    application.state.automation_context = automation_context
+    application.state.automation_worker = None
+    application.state.anomaly_models = anomaly_models
 
     @application.middleware("http")
     async def add_browser_security_headers(request: Request, call_next):
@@ -122,6 +177,15 @@ def create_app(
 
     web_root = Path(__file__).resolve().parent / "web"
     application.mount("/static", StaticFiles(directory=web_root / "static"), name="static")
+
+    @application.get("/agent/dataops-cli.py", tags=["agent"], response_class=FileResponse)
+    def download_cli() -> FileResponse:
+        """The CI client, so a pipeline can fetch the version matching this platform."""
+        return FileResponse(
+            Path(__file__).resolve().parent / "agent" / "dataops_cli.py",
+            media_type="text/x-python; charset=utf-8",
+            filename="dataops-cli.py",
+        )
 
     @application.get("/health", tags=["system"])
     def health() -> HealthResponse:

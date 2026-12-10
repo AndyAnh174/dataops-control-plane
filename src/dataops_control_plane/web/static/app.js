@@ -250,6 +250,47 @@ document.querySelectorAll("[data-incident-action]").forEach((button) => {
   });
 });
 
+document.querySelectorAll("[data-revoke-token]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const confirmed = await confirmAction({
+      title: "Revoke Agent token",
+      message: "Pipelines using " + button.dataset.tokenName + " stop reporting immediately.",
+      confirmLabel: "Revoke token",
+    });
+    if (!confirmed) return;
+    button.disabled = true;
+    try {
+      await jsonRequest("/api/v1/projects/" + button.dataset.projectId + "/tokens/" + button.dataset.revokeToken, { method: "DELETE" });
+      window.location.reload();
+    } catch (error) {
+      button.disabled = false;
+      showError(button.closest("[data-token-container]"), error);
+    }
+  });
+});
+
+document.querySelector("[data-run-automation]")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const control = document.getElementById("automation-control");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  notify("Collecting evidence and running the analysis…");
+  try {
+    await jsonRequest("/api/v1/incidents/" + control.dataset.incidentId + "/automation", { method: "POST" });
+    window.location.reload();
+  } catch (error) {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    showError(control, error);
+  }
+});
+
+const autoRefresh = document.querySelector("[data-auto-refresh]");
+if (autoRefresh) {
+  const seconds = Number(autoRefresh.dataset.autoRefresh) || 5;
+  setTimeout(() => { if (!document.querySelector("dialog[open]")) window.location.reload(); }, seconds * 1000);
+}
+
 document.querySelectorAll("[data-table-controls]").forEach((controls) => {
   const table = document.getElementById(controls.dataset.tableControls);
   const rows = Array.from(table.querySelectorAll("[data-search-row]"));
@@ -265,7 +306,7 @@ document.querySelectorAll("[data-table-controls]").forEach((controls) => {
       if (!row.hidden) visible += 1;
     });
     if (empty) empty.hidden = visible > 0 || rows.length === 0;
-    if (count) count.textContent = visible + " of " + rows.length + (table.id === "run-logs" ? " entries" : " runs");
+    if (count) count.textContent = visible + " of " + rows.length + " " + (controls.dataset.countLabel || "rows");
   };
   search.addEventListener("input", update);
   status?.addEventListener("change", update);

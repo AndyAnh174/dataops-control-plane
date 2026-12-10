@@ -89,6 +89,7 @@ def test_report_is_stored_before_a_pipeline_failure_and_retries_are_idempotent(
         "run_id": run_id,
         "checksum": first.json()["checksum"],
         "duplicate": False,
+        "anomaly": None,  # no anomaly model configured in this test
     }
     assert len(first.json()["checksum"]) == 64
     assert repeated.status_code == 202

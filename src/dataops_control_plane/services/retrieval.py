@@ -97,7 +97,7 @@ class EmbeddingProvider(Protocol):
     model_name: str
     dimensions: int
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
+    def embed(self, texts: Sequence[str], *, input_type: str = "document") -> list[list[float]]: ...
 
     def close(self) -> None: ...
 
@@ -176,6 +176,12 @@ class HybridRetriever:
     @property
     def embedding_model(self) -> str:
         return self._embedder.model_name
+
+    @property
+    def embedding_identity(self) -> str:
+        return getattr(
+            self._embedder, "identity", f"{self._embedder.model_name}/{self._embedder.dimensions}"
+        )
 
     def index_document(
         self,
@@ -286,7 +292,7 @@ class HybridRetriever:
         filters: KnowledgeFilter,
     ) -> HybridSearchResult:
         safe_query, redaction_count = redact_log_text(query)
-        embedding = self._embedder.embed([safe_query])[0]
+        embedding = self._embedder.embed([safe_query], input_type="query")[0]
         candidate_limit = min(max(top_k * 3, 10), 100)
         keyword_results = self._store.keyword_search(
             safe_query,

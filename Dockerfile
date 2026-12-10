@@ -11,9 +11,10 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# Take every Debian security fix published since the base image was built, not a hand-kept
+# list of packages: the CI scan fails on any fixed HIGH/CRITICAL vulnerability.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends --only-upgrade \
-        apt libapt-pkg6.0 libssl3 openssl perl-base libpcre2-8-0 \
+    && apt-get upgrade --yes --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 appuser \
     && mkdir /data \
