@@ -73,9 +73,9 @@ Google Colab bằng `benchmark/anomaly/colab_train_anomaly.ipynb`.
   - `dataops_client.py`: báo cáo best effort, riêng cổng `--gate` và `verify` là strict.
   - `catalog_pipeline.py`: kiểm thử batch CSV.
   - Job `banthuoc-catalog-import`: giữ batch → kiểm thử luật → cổng mô hình → import → reindex.
-  - Job `dataops-recovery`: tự kiểm tra lại tham số, sau đó gửi verification.
+  - Job `dataops-recovery`: tự kiểm tra lại tham số, sau đó gửi verification. Với Jenkins, `rollout_undo` nghĩa là quay về bản release trước bằng `server/ops/blue-green.py switch` (cơ chế blue/green có sẵn của banthuocsi).
   - `smoke_test.sh`: chỉ GET các trang công khai.
-- **`Jenkinsfile` deploy:** chỉ thêm dòng, gồm báo cáo DataOps (bỏ qua khi thiếu credential) và stage smoke test sau deploy.
+- **`Jenkinsfile` deploy:** chưa sửa. `ops/dataops/README.md` liệt kê các đoạn cần thêm (báo cáo DataOps, smoke test); áp khi có kế hoạch release, vì mọi thay đổi `Jenkinsfile` đều khiến build và deploy lại cả hai app.
 
 ## 16.6 Web UI
 
