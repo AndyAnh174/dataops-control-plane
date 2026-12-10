@@ -1,0 +1,29 @@
+02:50:25 downloaded dataops-cli from http://localhost:8000/agent/dataops-cli.py into /tmp/dataops-demo-7mwifyho
+02:50:25 recovery job listening on http://127.0.0.1:9099
+02:50:25 --- build #100: clean catalogue batch
+           dataops: run ada5060c-9b97-4707-a85b-e7228f1bd672 -> RUNNING
+           dataops: anomaly verdict {"is_anomaly": false, "score": -0.399294, "max_robust_z": 1.063, "triggered_by": [], "model_version": "iforest-catalog-v1"}
+           dataops: run ada5060c-9b97-4707-a85b-e7228f1bd672 -> SUCCESS
+02:50:32 gate exit code 0
+02:50:32 --- build #101: supplier price feed times out
+           dataops: run 0d22f423-0619-4d4b-bfe0-416b80427450 -> RUNNING
+           dataops: sent 2 log lines for import
+           dataops: run 0d22f423-0619-4d4b-bfe0-416b80427450 -> FAILED
+02:50:39 --- build #102: part of the prices entered in thousand VND
+           dataops: run a45607eb-acce-4870-8363-643299a06643 -> RUNNING
+           dataops: anomaly verdict {"is_anomaly": true, "score": -0.580354, "max_robust_z": 86.092, "triggered_by": ["isolation_forest", "robust_z"], "model_version": "iforest-catalog-v1"}
+02:50:44 gate exit code 3 (3 = batch held by the anomaly model)
+           dataops: sent 1 log lines for data-tests
+02:50:49 recovery job: RETRY for banthuoc-catalog-import#101 (stage import, parameters {})
+           dataops: run a45607eb-acce-4870-8363-643299a06643 -> FAILED
+02:50:49 --- build #103: new release fails its smoke test
+           dataops: run 337e2558-dc47-460d-b748-6a57d596df09 -> RUNNING
+           dataops: verification PASSED -> attempt VERIFIED
+           dataops: anomaly verdict {"is_anomaly": false, "score": -0.432327, "max_robust_z": 1.567, "triggered_by": [], "model_version": "iforest-catalog-v1"}
+02:50:54 recovery job: QUARANTINE for banthuoc-catalog-import#102 (stage data-tests, parameters {"scope": "batch"})
+           dataops: sent 2 log lines for smoke-test
+           dataops: verification PASSED -> attempt VERIFIED
+           dataops: run 337e2558-dc47-460d-b748-6a57d596df09 -> FAILED
+02:50:59 waiting for recovery: RETRY and QUARANTINE run on their own; approve the rollback in http://localhost:8000/app (incident of build #103)
+02:53:59 recovered banthuoc-catalog-import#101: RETRY, verification sent
+02:53:59 recovered banthuoc-catalog-import#102: QUARANTINE, verification sent

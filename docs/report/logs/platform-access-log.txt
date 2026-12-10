@@ -1,0 +1,17 @@
+127.0.0.1:53044 - "GET /agent/dataops-cli.py HTTP/1.1" 200 OK
+127.0.0.1:53048 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53050 - "POST /api/v1/runs/ada5060c-9b97-4707-a85b-e7228f1bd672/reports/data-quality HTTP/1.1" 202 Accepted
+127.0.0.1:53052 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53054 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53057 - "POST /api/v1/runs/0d22f423-0619-4d4b-bfe0-416b80427450/logs HTTP/1.1" 202 Accepted
+127.0.0.1:53060 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53062 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53066 - "POST /api/v1/runs/a45607eb-acce-4870-8363-643299a06643/reports/data-quality HTTP/1.1" 202 Accepted
+127.0.0.1:53068 - "POST /api/v1/runs/a45607eb-acce-4870-8363-643299a06643/logs HTTP/1.1" 202 Accepted
+127.0.0.1:53070 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53074 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
+127.0.0.1:53076 - "POST /api/v1/incidents/ed674ced-a9f8-4e0a-8de1-12abf88d22d0/recovery-attempts/30da0acc-efea-4a83-828b-ee71bebfc221/verification HTTP/1.1" 200 OK
+127.0.0.1:53077 - "POST /api/v1/runs/337e2558-dc47-460d-b748-6a57d596df09/reports/data-quality HTTP/1.1" 202 Accepted
+127.0.0.1:53080 - "POST /api/v1/runs/337e2558-dc47-460d-b748-6a57d596df09/logs HTTP/1.1" 202 Accepted
+127.0.0.1:53084 - "POST /api/v1/incidents/31670965-db98-4f95-b288-9647e9c5a5f0/recovery-attempts/2bf5160d-c3c6-4d85-bf73-49c44c28cdd7/verification HTTP/1.1" 200 OK
+127.0.0.1:53085 - "POST /api/v1/events/pipeline HTTP/1.1" 202 Accepted
