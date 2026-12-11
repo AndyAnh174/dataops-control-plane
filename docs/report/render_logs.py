@@ -21,10 +21,10 @@ UUID = re.compile(r"([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 BACKGROUND = "#1e1f24"
 TEXT = "#d7dae0"
 COLOURS = [
-    (re.compile(r"--- build"), "#61afef"),
+    (re.compile(r"--- build|--- run|^\$ "), "#61afef"),
     (re.compile(r"FAILED|is_anomaly\": true|exit code 3|4\d\d |5\d\d "), "#ef6b73"),
     (re.compile(r"recovery job|recovered|verification|VERIFIED"), "#e5c07b"),
-    (re.compile(r"SUCCESS|202 Accepted|200 OK|exit code 0"), "#98c379"),
+    (re.compile(r"SUCCESS|202 Accepted|200 OK|exit code 0|is_anomaly\": false|anomaly model iforest|40/40"), "#98c379"),
 ]
 
 
@@ -59,3 +59,4 @@ def render(source: str, target: str, title: str) -> None:
 
 render("ci-build-log.txt", "c05-ci-build-log.png", "Jenkins job banthuoc-catalog-import — dataops-cli (builds #100–#103)")
 render("platform-access-log.txt", "c06-platform-access-log.png", "DataOps Platform — uvicorn access log")
+render("demo-app-ci-log.txt", "d10-demo-ci-log.png", "dataops-demo-app — data-quality stage + dataops-cli (runs #41–#44)")

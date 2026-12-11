@@ -1,0 +1,44 @@
+$ uv run python ../scripts/local_demo.py warmup --runs 40
+12:48:11 warm-up: 40/40 runs reported
+$ python -m dataops_control_plane.anomaly_cli train --provider github \
+      --project-ref AndyAnh174/dataops-demo-app --out models
+anomaly model iforest-20261211054835: 9 features, 40 training / 40 calibration batches
+$ uv run python ../scripts/local_demo.py demo
+12:49:13 recovery job listening on http://127.0.0.1:9099
+12:49:13 --- run #41: clean batch of customer orders
+           dataops: run a66ca6fb-58a5-48a5-81a0-394c828af3e6 -> RUNNING
+Data quality scenario=none success=true passed=6 failed=0 report=artifacts/data-quality-report.json
+           dataops: anomaly verdict {"is_anomaly": false, "score": -0.44238, "max_robust_z": 1.02, "triggered_by": []}
+12:49:18 data-quality stage exit code 0 (2 = rule failed, 3 = held by the model)
+           dataops: run a66ca6fb-58a5-48a5-81a0-394c828af3e6 -> SUCCESS
+12:49:20 --- run #42: 10 customer ids missing in the export
+           dataops: run 987798aa-4b46-403f-8a32-0374f5b2c5b4 -> RUNNING
+Data quality scenario=null_rate success=false passed=5 failed=1 report=artifacts/data-quality-report.json
+           dataops: anomaly verdict {"is_anomaly": true, "score": -0.492388, "max_robust_z": 54.054, "triggered_by": ["robust_z"]}
+12:49:26 data-quality stage exit code 2 (2 = rule failed, 3 = held by the model)
+           dataops: sent 1 log lines for data-quality
+           dataops: run 987798aa-4b46-403f-8a32-0374f5b2c5b4 -> FAILED
+12:49:31 --- run #43: 25 % of order amounts sent in thousands
+12:49:32 recovery job: QUARANTINE for CI/CD with DataOps telemetry#50000000042 (batch scenario null_rate, seed 42)
+12:49:32 recovery job: quarantined 10 of 185 rows, released batch re-tested 6/6
+           dataops: run dfa8df09-145a-4022-9cd6-3d424b87ca6a -> RUNNING
+Data quality scenario=unit_shift success=true passed=6 failed=0 report=artifacts/data-quality-report.json
+           dataops: verification PASSED -> attempt VERIFIED
+           dataops: anomaly verdict {"is_anomaly": true, "score": -0.589588, "max_robust_z": 96.853, "triggered_by": ["isolation_forest", "robust_z"]}
+12:49:36 data-quality stage exit code 3 (2 = rule failed, 3 = held by the model)
+           dataops: sent 1 log lines for data-quality
+           dataops: run dfa8df09-145a-4022-9cd6-3d424b87ca6a -> FAILED
+12:49:41 --- run #44: upstream order export times out
+12:49:42 recovery job: QUARANTINE for CI/CD with DataOps telemetry#50000000043 (batch scenario unit_shift, seed 43)
+12:49:43 recovery job: quarantined 52 of 210 rows, released batch re-tested 6/6
+           dataops: run 60a37096-b65f-4298-bfd6-464bf7d25887 -> RUNNING
+           dataops: verification PASSED -> attempt VERIFIED
+           dataops: sent 2 log lines for data-quality
+           dataops: run 60a37096-b65f-4298-bfd6-464bf7d25887 -> FAILED
+12:49:49 waiting for the platform: RCA -> policy -> recovery job -> verification
+12:49:58 recovery job: RETRY for CI/CD with DataOps telemetry#50000000044 (batch scenario none, seed 44)
+12:49:58 recovery job: retry re-tested 6/6 checks
+           dataops: verification PASSED -> attempt VERIFIED
+12:50:02 recovered CI/CD with DataOps telemetry#50000000042: QUARANTINE, re-test PASSED, callback exit 0
+12:50:02 recovered CI/CD with DataOps telemetry#50000000043: QUARANTINE, re-test PASSED, callback exit 0
+12:50:02 recovered CI/CD with DataOps telemetry#50000000044: RETRY, re-test PASSED, callback exit 0
