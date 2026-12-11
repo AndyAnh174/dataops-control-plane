@@ -51,6 +51,8 @@ GitHub (push / Run workflow) ──► github-runner ──► platform:8000   (
   `http://localhost:${DATAOPS_RUNNER_APP_PORT:-8088}` (chỉ trên 127.0.0.1).
 - File mà job muốn bind-mount vào container phải nằm trong `$DATAOPS_CI_DIR` (`/opt/dataops-ci`):
   thư mục này được chia sẻ với `runner-docker` cùng đường dẫn. Workspace `_work` cũng vậy.
+- Runner chỉ nằm chung mạng với `platform` (mạng `platform_api`) và Docker riêng của nó; job không
+  kết nối được tới Postgres hay Elasticsearch của Platform.
 - `runner-docker` chạy privileged và job làm được mọi thứ trong đó. Chỉ đăng ký runner cho repo mà
   bạn tin workflow của nó; đừng để workflow chạy theo pull request từ fork lạ.
 - Đổi repo: xoá runner trên GitHub, `docker volume rm dataops_runner_state`, đặt URL và token mới.

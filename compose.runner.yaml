@@ -40,8 +40,9 @@ services:
       - runner_work:/home/runner/_work
       - runner_shared:/opt/dataops-ci
       - runner_docker_certs:/certs/client:ro
+    # Only the platform API and the runner's own Docker: jobs cannot reach postgres or elasticsearch.
     networks:
-      - default
+      - platform_api
       - runner
     depends_on:
       runner-docker:
@@ -49,6 +50,12 @@ services:
       platform:
         condition: service_started
     restart: unless-stopped
+
+  # The platform joins one more network, shared only with the runner.
+  platform:
+    networks:
+      - default
+      - platform_api
 
   runner-docker:
     image: docker:29.10.2-dind
@@ -75,6 +82,7 @@ services:
     restart: unless-stopped
 
 networks:
+  platform_api:
   runner:
 
 volumes:
