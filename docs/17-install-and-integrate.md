@@ -142,6 +142,10 @@ data-tests:
 
 ### GitHub Actions
 
+Không có sẵn runner? `compose.runner.yaml` chạy một self-hosted runner trong container cạnh Platform
+(job dùng Docker riêng qua docker:dind, gọi Platform ở `http://platform:8000`); xem
+`deploy/github-runner/README.md`.
+
 ```yaml
 - name: Data tests
   env:

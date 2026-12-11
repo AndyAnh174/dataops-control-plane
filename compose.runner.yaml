@@ -1,0 +1,85 @@
+# A self-hosted GitHub Actions runner next to the Platform, everything in containers.
+#
+#   docker compose -f compose.release.yaml -f compose.runner.yaml up -d --build
+#
+# Set in .env (see .env.release.example):
+#   DATAOPS_RUNNER_GITHUB_URL   https://github.com/<owner>/<repo>
+#   DATAOPS_RUNNER_TOKEN        registration token from <repo>/settings/actions/runners/new,
+#                               only for the first start (it expires after one hour)
+#   DATAOPS_RUNNER_LABELS       labels your workflow's runs-on asks for
+#
+# Workflows reach the Platform at http://platform:8000 (set the repository variable DATAOPS_URL).
+# Jobs run Docker against the runner-docker service (docker:dind), not the host's Docker: images
+# they build and containers they start live there. Ports a job publishes on 80 are reachable on
+# the host at http://localhost:${DATAOPS_RUNNER_APP_PORT:-8088}.
+#
+# docker:dind needs a privileged container, and a job can do anything inside it. Register this
+# runner only on repositories whose workflows you trust (not public forks' pull requests).
+name: dataops
+
+services:
+  github-runner:
+    build:
+      # A git context, so an install from compose files alone can build the runner image.
+      # From a checkout, set DATAOPS_RUNNER_BUILD_CONTEXT=./deploy/github-runner.
+      context: ${DATAOPS_RUNNER_BUILD_CONTEXT:-https://github.com/AndyAnh174/dataops-control-plane.git#main:deploy/github-runner}
+    image: dataops-github-runner:local
+    environment:
+      GITHUB_URL: ${DATAOPS_RUNNER_GITHUB_URL:?set DATAOPS_RUNNER_GITHUB_URL}
+      RUNNER_TOKEN: ${DATAOPS_RUNNER_TOKEN:-}
+      RUNNER_NAME: ${DATAOPS_RUNNER_NAME:-dataops-compose-runner}
+      RUNNER_LABELS: ${DATAOPS_RUNNER_LABELS:-dataops}
+      RUNNER_REPLACE: ${DATAOPS_RUNNER_REPLACE:-false}
+      DOCKER_HOST: tcp://runner-docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      # Directory shared with runner-docker at the same path; pipelines put bind-mounted files here.
+      DATAOPS_CI_DIR: /opt/dataops-ci
+    volumes:
+      - runner_state:/runner-state
+      - runner_work:/home/runner/_work
+      - runner_shared:/opt/dataops-ci
+      - runner_docker_certs:/certs/client:ro
+    networks:
+      - default
+      - runner
+    depends_on:
+      runner-docker:
+        condition: service_healthy
+      platform:
+        condition: service_started
+    restart: unless-stopped
+
+  runner-docker:
+    image: docker:29.10.2-dind
+    # The daemon's TLS certificate names its host name; the runner connects to this name.
+    hostname: runner-docker
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - runner_docker_data:/var/lib/docker
+      - runner_docker_certs:/certs/client
+      - runner_work:/home/runner/_work
+      - runner_shared:/opt/dataops-ci
+    ports:
+      - "127.0.0.1:${DATAOPS_RUNNER_APP_PORT:-8088}:80"
+    networks:
+      - runner
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  runner:
+
+volumes:
+  runner_state:
+  runner_work:
+  runner_shared:
+  runner_docker_data:
+  runner_docker_certs:
