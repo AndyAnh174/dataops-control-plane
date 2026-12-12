@@ -102,6 +102,39 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
 
+  github-runner:
+    runs-on: ubuntu-latest
+    env:
+      DATAOPS_POSTGRES_PASSWORD: ci-only
+      DATAOPS_RUNNER_GITHUB_URL: https://github.com/${{ github.repository }}
+      DATAOPS_RUNNER_BUILD_CONTEXT: ./deploy/github-runner
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build runner image
+        run: docker compose -f compose.release.yaml -f compose.runner.yaml build github-runner
+
+      - name: Check runner tools
+        run: >-
+          docker run --rm --entrypoint bash dataops-github-runner:local -c
+          'set -e; python3 --version; uv --version; docker compose version; docker buildx version'
+
+      - name: Runner reaches its Docker daemon and asks for a token
+        run: |
+          set -Eeuo pipefail
+          compose() { docker compose -f compose.release.yaml -f compose.runner.yaml "$@"; }
+          compose up --detach --wait runner-docker
+          set +e
+          output="$(compose run --rm --no-deps github-runner 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "${output}"
+          compose down --volumes
+          [[ "${status}" -eq 64 ]]
+          grep -q "docker daemon ready" <<<"${output}"
+          grep -q "settings/actions/runners/new" <<<"${output}"
+
   publish:
     if: github.event_name != 'pull_request'
     needs: [quality, container]
