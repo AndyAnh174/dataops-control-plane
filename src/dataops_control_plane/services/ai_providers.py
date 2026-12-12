@@ -1,6 +1,7 @@
 import httpx
 
 from dataops_control_plane.config import Settings
+from dataops_control_plane.services.decision_triage import OpenAIDecisionClient
 from dataops_control_plane.services.http_embeddings import HTTPEmbeddingProvider
 from dataops_control_plane.services.http_rca import HTTPRCAClient
 from dataops_control_plane.services.ollama_embeddings import OllamaEmbeddingProvider
@@ -77,4 +78,24 @@ def create_rca_client(
         max_output_tokens=settings.llm_max_output_tokens,
         response_format=settings.llm_response_format,
         token_limit_parameter=settings.llm_token_limit_parameter,
+        reasoning_effort=settings.llm_reasoning_effort,
+    )
+
+
+def create_decision_client(
+    settings: Settings,
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> OpenAIDecisionClient | None:
+    if settings.decision_provider == "none":
+        return None
+    api_key = settings.decision_api_key.get_secret_value() if settings.decision_api_key else ""
+    return OpenAIDecisionClient(
+        httpx.Client(
+            base_url=settings.decision_url.rstrip("/") + "/",
+            timeout=settings.decision_timeout_seconds,
+            headers={"Authorization": f"Bearer {api_key}"},
+            transport=transport,
+        ),
+        model_name=settings.decision_model,
     )

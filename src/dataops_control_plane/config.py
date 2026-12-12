@@ -74,6 +74,16 @@ class Settings(BaseSettings):
     llm_token_limit_parameter: Literal["max_completion_tokens", "max_tokens"] = (
         "max_completion_tokens"
     )
+    # OpenAI reasoning models (e.g. gpt-6-luna): "none" answers without hidden reasoning tokens.
+    llm_reasoning_effort: Literal["", "none", "minimal", "low", "medium", "high"] = ""
+    # Optional decision model: classifies the incident type with calibrated probabilities
+    # (OpenAI /v1/decisions) before the LLM writes the RCA. The LLM still decides; the
+    # probabilities are a cited hint, and an unavailable decision model never blocks RCA.
+    decision_provider: Literal["none", "openai"] = "none"
+    decision_url: str = ""
+    decision_model: str = Field(default="", max_length=100)
+    decision_api_key: SecretStr | None = None
+    decision_timeout_seconds: float = Field(default=30.0, gt=0)
     # Legacy provider-specific settings, see LEGACY_PROVIDER_SETTINGS.
     deepseek_api_key: SecretStr | None = None
     deepseek_base_url: str = ""
@@ -83,7 +93,7 @@ class Settings(BaseSettings):
     gemini_llm_model: str = ""
     gemini_embedding_model: str = ""
     gemini_embedding_dimensions: int | None = Field(default=None, ge=1, le=4096)
-    rca_prompt_version: str = "rca-v2"
+    rca_prompt_version: str = "rca-v3"
     rca_context_max_chars: int = 16_000
     github_api_url: str = "https://api.github.com"
     github_token: SecretStr | None = None
@@ -127,6 +137,7 @@ class Settings(BaseSettings):
             # DeepSeek's chat API offers JSON mode, not JSON Schema, and the classic limit field.
             self.llm_response_format = "json_object"
             self.llm_token_limit_parameter = "max_tokens"
+        self._configure_decision_model()
         for kind, defaults in (("embedding", EMBEDDING_DEFAULTS), ("llm", LLM_DEFAULTS)):
             provider = getattr(self, f"{kind}_provider")
             if provider in {"none", "rules"}:  # offline: no endpoint to validate
@@ -160,6 +171,28 @@ class Settings(BaseSettings):
             setattr(self, f"{kind}_url", configured_url)
             setattr(self, f"{kind}_model", configured_model)
         return self
+
+    def _configure_decision_model(self) -> None:
+        if self.decision_provider == "none":
+            return
+        self.decision_url = (self.decision_url or "https://api.openai.com/v1").strip().rstrip("/")
+        self.decision_model = (self.decision_model or "gpt-6-luna").strip()
+        parsed = urlsplit(self.decision_url)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("DATAOPS_DECISION_URL must be an HTTP(S) base URL without credentials")
+        key = self.decision_api_key
+        if (key is None or not key.get_secret_value().strip()) and self.llm_provider == "openai":
+            key = self.llm_api_key  # same OpenAI account for both roles
+        if key is None or not key.get_secret_value().strip():
+            raise ValueError("DATAOPS_DECISION_API_KEY is required for the decision model")
+        self.decision_api_key = key
 
     def _apply_legacy_provider_settings(self) -> None:
         for (kind, provider), fields in LEGACY_PROVIDER_SETTINGS.items():

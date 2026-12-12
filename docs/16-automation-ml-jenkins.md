@@ -68,7 +68,9 @@ Google Colab bằng `benchmark/anomaly/colab_train_anomaly.ipynb`.
   - Thêm `JenkinsRecoveryExecutor`: gọi `buildWithParameters` job `dataops-recovery` với tham số có giới hạn.
   - Thêm `RecoveryExecutorRegistry` để chọn executor theo provider của run.
   - Thêm hướng dẫn kết nối Jenkins trên Web UI.
-  - Prompt RCA `rca-v2` mô tả định dạng tham số phục hồi theo từng provider.
+  - Prompt RCA `rca-v2` mô tả định dạng tham số phục hồi theo từng provider; `rca-v3` thêm quy
+    tắc chỉ ghi `missing_information` khi hành động đề xuất phụ thuộc vào thông tin đó (policy từ
+    chối mọi kế hoạch còn thông tin thiếu).
 - **Repo banthuocsi (`ops/dataops/`):**
   - `dataops_client.py`: báo cáo best effort, riêng cổng `--gate` và `verify` là strict.
   - `catalog_pipeline.py`: kiểm thử batch CSV.
@@ -116,5 +118,5 @@ DATAOPS_JENKINS_URL=https://jenkins.example.com
 DATAOPS_JENKINS_USER=dataops-recovery
 DATAOPS_JENKINS_API_TOKEN=...
 DATAOPS_JENKINS_RECOVERY_JOB=dataops-recovery
-DATAOPS_RCA_PROMPT_VERSION=rca-v2
+DATAOPS_RCA_PROMPT_VERSION=rca-v3
 ```

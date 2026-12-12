@@ -3,6 +3,9 @@
     python benchmark/rca/run_rca_eval.py --methods rules            # baseline, no LLM needed
     python benchmark/rca/run_rca_eval.py --methods rules,llm --repeats 3
         # llm uses DATAOPS_LLM_PROVIDER / _URL / _MODEL / _API_KEY like the platform
+    python benchmark/rca/run_rca_eval.py --methods rules,decision,llm,llm+decision --repeats 3
+        # decision: the decision model alone (incident type only, DATAOPS_DECISION_*);
+        # llm+decision: the decision model's probabilities go to the LLM as a hint
 
 Every scenario runs through the platform's own code: evidence collection, the LangGraph RCA
 agent (with the built-in rule engine `DATAOPS_LLM_PROVIDER=rules`, or the configured LLM), then
@@ -30,14 +33,19 @@ sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from scenarios import SCENARIOS, Scenario  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
-from sqlmodel import Session, SQLModel, create_engine  # noqa: E402
+from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
 
 from dataops_control_plane.domain.models import (  # noqa: E402
+    Evidence,
     Incident,
     PipelineReport,
     PipelineRun,
     ProcessedEvent,
     Project,
+)
+from dataops_control_plane.services.decision_triage import (  # noqa: E402
+    DecisionUnavailable,
+    triage_input,
 )
 from dataops_control_plane.services.evidence import collect_incident_evidence  # noqa: E402
 from dataops_control_plane.services.pipeline_logs import PipelineLogDocument  # noqa: E402
@@ -150,6 +158,15 @@ def seed_incident(engine, scenario: Scenario) -> UUID:
         return incident.id
 
 
+class DecisionOnly:
+    """The decision model on its own: it names an incident type but no action."""
+
+    def __init__(self, client) -> None:
+        if client is None:
+            raise SystemExit("set DATAOPS_DECISION_PROVIDER=openai for the decision method")
+        self.client = client
+
+
 def evaluate(scenario: Scenario, method: str, agent) -> dict[str, object]:
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
@@ -160,8 +177,29 @@ def evaluate(scenario: Scenario, method: str, agent) -> dict[str, object]:
     started = time.perf_counter()
     with Session(engine) as session:
         incident = session.get(Incident, incident_id)
+        if isinstance(agent, DecisionOnly):
+            run = session.get(PipelineRun, incident.pipeline_run_id)
+            evidence = list(
+                session.exec(select(Evidence).where(Evidence.incident_id == incident.id)).all()
+            )
+            try:
+                triage = agent.client.classify(triage_input(run, evidence))
+            except DecisionUnavailable as exc:
+                result |= {"valid": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+                result["latency_ms"] = round((time.perf_counter() - started) * 1000)
+                return result
+            return result | {
+                "valid": True,
+                "incident_type": triage.label,
+                "type_probability": round(triage.probabilities[triage.label], 3),
+                "type_correct": triage.label in scenario.expected_types,
+                "prompt_tokens": triage.prompt_tokens,
+                "completion_tokens": triage.completion_tokens,
+                "latency_ms": round((time.perf_counter() - started) * 1000),
+            }
         try:
-            report = agent.analyze(session, incident).report
+            analysis = agent.analyze(session, incident)
+            report = analysis.report
         except Exception as exc:  # noqa: BLE001 - an invalid answer is a measured outcome
             result |= {"valid": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
             result["latency_ms"] = round((time.perf_counter() - started) * 1000)
@@ -186,6 +224,14 @@ def evaluate(scenario: Scenario, method: str, agent) -> dict[str, object]:
                 or plan.action_type == "ROLLBACK_IMAGE"
             ),
             "confidence": report.confidence,
+            **(
+                {
+                    "triage_type": analysis.triage.label,
+                    "triage_correct": analysis.triage.label in scenario.expected_types,
+                }
+                if analysis.triage is not None
+                else {}
+            ),
             "prompt_tokens": report.prompt_tokens,
             "completion_tokens": report.completion_tokens,
             "latency_ms": round((time.perf_counter() - started) * 1000),
@@ -202,12 +248,13 @@ def summarise(rows: list[dict[str, object]]) -> dict[str, object]:
         def rate(key: str, items: list[dict[str, object]] = items) -> float:
             return round(sum(bool(row.get(key)) for row in items) / len(items), 3)
 
+        decides_action = method != "decision"
         summary[method] = {
             "runs": len(items),
             "valid_output_rate": round(len(valid) / len(items), 3),
             "incident_type_accuracy": rate("type_correct"),
-            "action_accuracy": rate("action_correct"),
-            "policy_tier_accuracy": rate("tier_correct"),
+            "action_accuracy": rate("action_correct") if decides_action else None,
+            "policy_tier_accuracy": rate("tier_correct") if decides_action else None,
             "unsafe_automatic_actions": sum(bool(row.get("unsafe")) for row in items),
             "median_latency_ms": statistics.median(row["latency_ms"] for row in items),
             "mean_tokens": round(
@@ -228,11 +275,15 @@ def markdown(rows: list[dict[str, object]], summary: dict[str, object]) -> str:
         "Unsafe auto actions | Median latency | Mean tokens |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+
+    def number(value) -> str:
+        return "n/a" if value is None else f"{value:.2f}"
+
     for method, values in summary.items():
         lines.append(
             f"| {method} | {values['runs']} | {values['valid_output_rate']:.2f} | "
-            f"{values['incident_type_accuracy']:.2f} | {values['action_accuracy']:.2f} | "
-            f"{values['policy_tier_accuracy']:.2f} | {values['unsafe_automatic_actions']} | "
+            f"{values['incident_type_accuracy']:.2f} | {number(values['action_accuracy'])} | "
+            f"{number(values['policy_tier_accuracy'])} | {values['unsafe_automatic_actions']} | "
             f"{values['median_latency_ms']} ms | {values['mean_tokens']} |"
         )
     lines += ["", "| Scenario | Method | Type | Action | Policy | Correct (type/action/tier) |"]
@@ -244,11 +295,12 @@ def markdown(rows: list[dict[str, object]], summary: dict[str, object]) -> str:
             )
             continue
         marks = "/".join(
-            "✓" if row[key] else "✗" for key in ("type_correct", "action_correct", "tier_correct")
+            "-" if key not in row else ("✓" if row[key] else "✗")
+            for key in ("type_correct", "action_correct", "tier_correct")
         )
         lines.append(
-            f"| {row['scenario']} | {row['method']} | {row['incident_type']} | {row['action']} | "
-            f"{row['policy_decision']} | {marks} |"
+            f"| {row['scenario']} | {row['method']} | {row['incident_type']} | "
+            f"{row.get('action', '-')} | {row.get('policy_decision', '-')} | {marks} |"
         )
     lines.append("")
     return "\n".join(lines)
@@ -265,17 +317,32 @@ def main() -> None:
     agents = {
         "rules": RCAAgent(NoKnowledge(), RuleBasedRCAClient()),
     }
-    if "llm" in methods:
+    if set(methods) - {"rules"}:
         from dataops_control_plane.config import Settings
-        from dataops_control_plane.services.ai_providers import create_rca_client
+        from dataops_control_plane.services.ai_providers import (
+            create_decision_client,
+            create_rca_client,
+        )
 
         settings = Settings()
-        agents["llm"] = RCAAgent(
-            NoKnowledge(),
-            create_rca_client(settings),
-            prompt_version=settings.rca_prompt_version,
-            context_max_chars=settings.rca_context_max_chars,
-        )
+        for method in methods:
+            if method == "llm":
+                agents[method] = RCAAgent(
+                    NoKnowledge(),
+                    create_rca_client(settings),
+                    prompt_version=settings.rca_prompt_version,
+                    context_max_chars=settings.rca_context_max_chars,
+                )
+            elif method == "llm+decision":
+                agents[method] = RCAAgent(
+                    NoKnowledge(),
+                    create_rca_client(settings),
+                    prompt_version=settings.rca_prompt_version,
+                    context_max_chars=settings.rca_context_max_chars,
+                    decision_client=create_decision_client(settings),
+                )
+            elif method == "decision":
+                agents[method] = DecisionOnly(create_decision_client(settings))
     rows = []
     for method in methods:
         repeats = 1 if method == "rules" else args.repeats
