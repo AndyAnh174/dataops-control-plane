@@ -103,6 +103,27 @@ Dimension request của OpenAI dùng trường `dimensions`; model cũ không h�
 đặt `DATAOPS_EMBEDDING_REQUEST_DIMENSIONS=false` và khai báo đúng dimension tự nhiên của model.
 Tương tự, Voyage dùng `output_dimension`; chọn `false` cho model không hỗ trợ rút gọn vector.
 
+## Ví dụ: GPT-6 Luna làm LLM và decision model
+
+```dotenv
+DATAOPS_LLM_PROVIDER=openai
+DATAOPS_LLM_MODEL=gpt-6-luna
+DATAOPS_LLM_API_KEY=<OpenAI key>
+DATAOPS_LLM_REASONING_EFFORT=none
+DATAOPS_DECISION_PROVIDER=openai
+# DATAOPS_DECISION_MODEL mặc định gpt-6-luna, DATAOPS_DECISION_URL mặc định https://api.openai.com/v1
+# DATAOPS_DECISION_API_KEY mặc định dùng lại DATAOPS_LLM_API_KEY khi LLM là openai
+```
+
+Decision model gọi `POST /v1/decisions` với một câu hỏi dạng choice trên các loại incident
+(SCHEMA_DRIFT, MISSING_VALUES, …) và nhận xác suất cho từng loại. Agent RCA thêm bước `triage`
+giữa `retrieve` và `generate`: xác suất được đưa cho LLM như một gợi ý (không phải evidence, không
+được trích dẫn) và ghi vào graph trace (`triage:<loại>:<xác suất>`). Decision model lỗi hay trả lời
+sai định dạng thì RCA vẫn chạy tiếp, chỉ không có gợi ý (`triage_unavailable`). Policy không đọc
+gợi ý này: hành động vẫn do RCA đã kiểm tra schema và policy 3 mức quyết định.
+
+`DATAOPS_LLM_REASONING_EFFORT` chỉ được gửi tới API kiểu OpenAI (`openai`, `openai_compatible`).
+
 ## Ví dụ: Anthropic LLM + Gemini embedding
 
 ```env

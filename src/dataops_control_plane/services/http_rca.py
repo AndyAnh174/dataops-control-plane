@@ -27,6 +27,7 @@ class HTTPRCAClient:
         max_output_tokens: int = 1200,
         response_format: str = "json_schema",
         token_limit_parameter: str = "max_completion_tokens",
+        reasoning_effort: str = "",
     ) -> None:
         self._client = client
         self._provider = provider
@@ -35,6 +36,10 @@ class HTTPRCAClient:
         self._max_output_tokens = max_output_tokens
         self._response_format = response_format
         self._token_limit_parameter = token_limit_parameter
+        # Only OpenAI-style chat APIs accept reasoning_effort.
+        self._reasoning_effort = (
+            reasoning_effort if provider in {"openai", "openai_compatible"} else ""
+        )
         self.identity = json.dumps(
             [
                 self.model_name,
@@ -42,6 +47,7 @@ class HTTPRCAClient:
                 max_output_tokens,
                 response_format,
                 token_limit_parameter,
+                *([self._reasoning_effort] if self._reasoning_effort else []),
             ],
             separators=(",", ":"),
         )
@@ -108,13 +114,16 @@ class HTTPRCAClient:
                     "schema": schema,
                 },
             }
-        return "chat/completions", {
+        body = {
             "model": self._model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
             "response_format": output_format,
             self._token_limit_parameter: self._max_output_tokens,
         }
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
+        return "chat/completions", body
 
     def _response(self, payload: dict) -> tuple[object, int, int]:
         if self._provider == "gemini":

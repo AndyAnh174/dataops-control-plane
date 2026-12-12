@@ -31,3 +31,17 @@ Kết quả nằm ở `results/rca-eval.md` và `results/rca-eval.json`.
 Retrieval tắt trong bộ đánh giá này để không cần Elasticsearch, nên số liệu LLM tương ứng baseline
 "LLM + bằng chứng, không RAG" (docs/07 mục 7.4, baseline 2–3). Muốn đo hệ thống đầy đủ thì bật
 retriever thật.
+
+## GPT-6 Luna (11–12/12/2026)
+
+`results-gpt-6-luna-rca-v2/` and `results-gpt-6-luna-rca-v3/`: rules, the decision model alone
+(`/v1/decisions`, incident type only), the LLM alone and LLM + decision hint, 7 scenarios ×
+3 repeats, `gpt-6-luna` with `reasoning_effort=none`, no knowledge retrieval:
+
+    DATAOPS_LLM_PROVIDER=openai DATAOPS_LLM_MODEL=gpt-6-luna DATAOPS_LLM_REASONING_EFFORT=none \
+    DATAOPS_DECISION_PROVIDER=openai DATAOPS_LLM_API_KEY=... \
+    python benchmark/rca/run_rca_eval.py --methods rules,decision,llm,llm+decision --repeats 3
+
+With `rca-v2` every LLM plan was denied: the model always listed open questions in
+`missing_information`, which the policy treats as a reason to deny. `rca-v3` limits that field
+to facts the recommended action depends on; the policy itself is unchanged.

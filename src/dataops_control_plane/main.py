@@ -24,7 +24,11 @@ from dataops_control_plane.api.routes.web_tokens import router as web_tokens_rou
 from dataops_control_plane.api.routes.web_ui import router as web_ui_router
 from dataops_control_plane.config import Settings
 from dataops_control_plane.domain.migrations import upgrade_schema
-from dataops_control_plane.services.ai_providers import create_embedding_provider, create_rca_client
+from dataops_control_plane.services.ai_providers import (
+    create_decision_client,
+    create_embedding_provider,
+    create_rca_client,
+)
 from dataops_control_plane.services.anomaly_detection import (
     AnomalyDetector,
     AnomalyModelUnavailable,
@@ -100,6 +104,7 @@ def create_app(
         create_rca_client(settings),
         prompt_version=settings.rca_prompt_version,
         context_max_chars=settings.rca_context_max_chars,
+        decision_client=create_decision_client(settings),
     )
     if recovery_executor is not None:
         incident_recovery_executor = recovery_executor
